@@ -213,7 +213,14 @@
   tn)
 
 (defun immediate-constant-sc (value)
-  (if (immediate-structure-object-p value)
+  (if (and (immediate-structure-object-p value)
+           ;; +TAIL+ lives in static space, so it goes through the
+           ;; constant pool when NIL is unpinned.
+           (not (and (eq value sb-lockless:+tail+)
+                     (boundp '*component-being-compiled*)
+                     *component-being-compiled*
+                     (let ((2comp (component-info *component-being-compiled*)))
+                       (and 2comp (ir2-component-unpin-nil-p 2comp))))))
       sb-vm:immediate-sc-number
       (backend-immediate-constant-sc value)))
 
