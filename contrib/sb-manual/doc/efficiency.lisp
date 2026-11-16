@@ -149,6 +149,7 @@
   (@efficiency-notes section)
   (@recognized-idioms section)
   (@global-and-always-bound-variables section)
+  (@unpinned-registers section)
   (@efficiency-miscellanea section))
 
 (defsection @more-about-types (:title "More About Types"
@@ -2847,6 +2848,23 @@
   (sb-ext:defglobal macro)
   (sb-ext:global declaration)
   (sb-ext:always-bound declaration))
+
+(defsection @unpinned-registers
+    (:title "Unpinned Registers"
+     :concepts (("registers," "unpinned")))
+  "On x86-64, two general-purpose registers are normally reserved: one
+  holds `NIL` and one holds the current thread. The declarations below
+  let a function use them as ordinary registers, which helps loops that
+  would otherwise run out of registers and spill.
+
+  Both declarations apply to a whole function, so they must appear
+  among the declarations of a `LAMBDA` or `DEFUN`; one in an inner `LET`
+  or `LOCALLY` has no effect. They are requests: when the compiler cannot
+  honor one for a function, it compiles the function as if the
+  declaration were absent, and with `(SPEED 3)` says why in a compiler
+  note. The generated code is correct either way."
+  (sb-ext:unpin-nil declaration)
+  (sb-ext:unpin-thread declaration))
 
 (defsection @efficiency-miscellanea
     (:title "Efficiency Miscellanea"

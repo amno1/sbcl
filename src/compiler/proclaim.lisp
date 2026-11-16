@@ -604,6 +604,27 @@ SB-EXT:ALWAYS-BOUND signals an error. Allows the compiler to elide
 boundness checks from value lookups.")
 
 #-sb-xc-host
+(setf (documentation 'sb-ext:unpin-nil 'declaration)
+      "Syntax: `(SB-EXT:UNPIN-NIL)`
+
+Allows the register that holds NIL to be allocated, and makes
+the function get NIL and the constants addressed relative to it
+from its constant pool instead. The register is saved on entry and
+restored before the function returns, and set again before each call.
+Some functions, such as those that make closures, perform non-local exits
+or receive unknown values, are compiled as usual.")
+
+#-sb-xc-host
+(setf (documentation 'sb-ext:unpin-thread 'declaration)
+      "Syntax: `(SB-EXT:UNPIN-THREAD)`
+
+Allows the register that holds the current thread to be allocated. The
+register is saved on entry, set again before each call and restored
+before the function returns. Allocation of objects is supported. Other
+operations that need the thread, such as binding or reading special
+variables, make the compiler pin the register for the function again.")
+
+#-sb-xc-host
 (setf (documentation 'sb-ext:freeze-type 'declaration)
       "Syntax: `(SB-EXT:FREEZE-TYPE &REST SYMBOLS)`
 
