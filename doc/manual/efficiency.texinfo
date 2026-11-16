@@ -18,6 +18,7 @@
 * Efficiency Notes: efficiency notes.
 * Recognized Idioms: recognized idioms.
 * Global and Always-bound Variables: global and always bound variables.
+* Unpinned Registers: unpinned registers.
 * Efficiency Miscellanea: efficiency miscellanea.
 @end menu
 
@@ -3491,6 +3492,46 @@ of the named symbols. Proclaiming an unbound symbol as
 @code{sb-ext:always-bound} signals an error. Allows the compiler to elide
 boundness checks from value lookups.
 @end deffn
+@node unpinned registers
+@cindex registers, unpinned
+@section Unpinned Registers
+
+On x86-64, two general-purpose registers are normally reserved: one holds
+@code{nil} and one holds the current thread. The declarations below let a
+function use them as ordinary registers, which helps loops that would
+otherwise run out of registers and spill.
+
+Both declarations apply to a whole function, so they must appear among
+the declarations of a @code{lambda} or @code{defun}; one in an inner
+@code{let} or @code{locally} has no effect. They are requests: when the
+compiler cannot honor one for a function, it compiles the function as if
+the declaration were absent, and with @code{(speed 3)} says why in a
+compiler note. The generated code is correct either way.
+
+@anchor{Declaration sb-ext unpin-nil}
+@ddindex @sortas{unpin-nil sb-ext} unpin-nil [sb-ext]
+@deffn{Declaration} sb-ext:unpin-nil
+Syntax: @code{(sb-ext:unpin-nil)}
+
+Allows the register that holds @code{nil} to be allocated, and makes
+the function get @code{nil} and the constants addressed relative to it
+from its constant pool instead. The register is saved on entry and
+restored before the function returns, and set again before each call.
+Some functions, such as those that make closures, perform non-local exits
+or receive unknown values, are compiled as usual.
+@end deffn
+@anchor{Declaration sb-ext unpin-thread}
+@ddindex @sortas{unpin-thread sb-ext} unpin-thread [sb-ext]
+@deffn{Declaration} sb-ext:unpin-thread
+Syntax: @code{(sb-ext:unpin-thread)}
+
+Allows the register that holds the current thread to be allocated. The
+register is saved on entry, set again before each call and restored
+before the function returns. Allocation of objects is supported. Other
+operations that need the thread, such as binding or reading special
+variables, make the compiler pin the register for the function again.
+@end deffn
+
 @node efficiency miscellanea
 @cindex efficiency, miscellanea
 @section Efficiency Miscellanea
