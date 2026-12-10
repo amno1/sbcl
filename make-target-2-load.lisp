@@ -383,6 +383,7 @@ Please check that all strings which were not recognizable to the compiler
                               sb-vm::map-stack-references
                               sb-vm::reconstitute-object
                               sb-vm::points-to-arena
+                              sb-vm::cpu-specific-routine-symbols
                               ;; need this for defining a vop which
                               ;; tests the x86-64 allocation profiler
                               sb-vm::pseudo-atomic
