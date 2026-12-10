@@ -199,6 +199,7 @@
                       do
                       (push (cons symbol (%symbol-function symbol))
                             *previous-cpu-routines*)
+                      #+linkage-space (mark-linkage-cell-modified symbol)
                       (setf (%symbol-function symbol) definition)))))))
 
 (defun restore-cpu-specific-routines ()
