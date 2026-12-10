@@ -450,6 +450,8 @@ process to continue normally."
 
 ;;;; initialization functions
 
+(sb-vm::define-cpu-specific-routine-symbols)
+
 (defun reinit (total)
   ;; WITHOUT-GCING implies WITHOUT-INTERRUPTS.
   (without-gcing
