@@ -162,6 +162,20 @@
                   (multiple-value-bind (entrypoint cell) (entry-addr index simply-callable)
                     (%primitive set-fname-fun fname function cell entrypoint)))))))))
   function)
+
+;;; Mark FNAME's linkage cell as already indirect (kept out of direct calls by
+;;; elftool's USE-INDIRECTION-P) so FSET skips UNBYPASS-LINKAGE.
+(defun mark-linkage-cell-modified (fname)
+  (declare (type (or fdefn symbol) fname))
+  (with-system-mutex (*linkage-space-mutex*)
+    (let ((index (fname-linkage-index fname))
+          (initial-count (extern-alien "initial_linkage_table_count" int)))
+      (when (and (plusp initial-count) (plusp index) (< index initial-count))
+        (let ((bits *linkage-cell-modified*))
+          (when (null bits)
+            (setf bits (make-array initial-count :element-type 'bit :initial-element 0)
+                  *linkage-cell-modified* bits))
+          (setf (sbit bits index) 1))))))
 ) ; end MACROLET
 
 ;;; Retun either s SYMBOL or FDEFN from the address-to-name linkage table map.
