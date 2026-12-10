@@ -489,8 +489,11 @@
                                          (eql (sb-c::constant-value c) value)))
                                   constants :start 1)
                      (vector-push-extend (sb-c::make-constant value) constants)))
-         (res (sb-c::make-tn 0 :constant (primitive-type-or-lose t)
-                             (sc-or-lose 'constant))))
+         ;; NOTINLINE: the compiler macro would look T up while loading
+         ;; this file, before the primitive types are defined.
+         (res (locally (declare (notinline primitive-type-or-lose))
+                (sb-c::make-tn 0 :constant (primitive-type-or-lose t)
+                               (sc-or-lose 'constant)))))
     (setf (tn-offset res) offset
           (sb-c::tn-type res) sb-c::*universal-type*
           (sb-c::tn-leaf res) (aref constants offset))
