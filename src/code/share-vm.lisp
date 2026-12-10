@@ -200,7 +200,17 @@
                       (push (cons symbol (%symbol-function symbol))
                             *previous-cpu-routines*)
                       #+linkage-space (mark-linkage-cell-modified symbol)
-                      (setf (%symbol-function symbol) definition)))))))
+                      (setf (%symbol-function symbol) definition))))))
+
+(sb-xc:defmacro define-cpu-specific-routine-symbols ()
+  `(defun cpu-specific-routine-symbols ()
+     (let ((syms nil))
+       ,@(loop for feature in *cpu-features* by #'cddr
+               collect
+               `(loop for symbol in ,(package-symbolicate "SB-VM" '+ feature '-routines+)
+                      by #'cddr
+                      do (pushnew symbol syms :test #'eq)))
+       syms))))
 
 (defun restore-cpu-specific-routines ()
   (loop for (symbol . fun) in *previous-cpu-routines*
