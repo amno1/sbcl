@@ -266,6 +266,7 @@
      #+sb-simd-pack-512
      (:save-p :avx512)
      (:generator ,(car g) ; cost
+       #-gs-seg (progn thread-tn) ; reserved, may not be referred to directly
        (macrolet
            ((instrument-alloc (&rest args) `(emit-instrument-alloc node thread-tn ,@args))
             (allocation (&rest args) `(emit-allocation node thread-tn ,@args))
