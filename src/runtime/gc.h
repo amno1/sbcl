@@ -26,6 +26,7 @@
 
 extern void gc_init(void);
 extern void collect_garbage(generation_index_t last_gen);
+extern void set_next_gc_trigger(void);
 
 extern void set_auto_gc_trigger(os_vm_size_t usage);
 extern void clear_auto_gc_trigger(void);

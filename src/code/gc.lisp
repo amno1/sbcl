@@ -44,12 +44,10 @@
 (define-load-time-global *n-bytes-freed-or-purified* 0)
 (defun gc-reinit ()
   (setq *gc-inhibit* nil)
-  ;; This GC looks utterly unnecessary, but when I tried removing it,
-  ;; I got heap exhaustions sooner than when I left it in.
-  ;; I think the reason is that we never set the auto-trigger at all
-  ;; unless a GC happens. Maybe what we mean here is "set auto trigger"
-  ;; and we need a function in C to do that.
-  (gc)
+  ;; Without a trigger no collection starts on its own, and the heap could
+  ;; run out. Set the trigger here instead of calling GC, because a garbage
+  ;; collection adds noticeably to the startup time.
+  (alien-funcall (extern-alien "set_next_gc_trigger" (function void)))
   (setf *n-bytes-freed-or-purified* 0
         *gc-run-time* 0
         *gc-real-time* 0))
