@@ -10,6 +10,7 @@
            #:page-table-core-entry-type-code
            #:alien-linkage-table-core-entry-type-code
            #:lisp-linkage-space-core-entry-type-code
+           #:link-offsets-core-entry-type-code
            #:end-core-entry-type-code
            ;;
            #:read-only-core-space-id
@@ -51,6 +52,7 @@
 (defconstant alien-linkage-table-core-entry-type-code 3881)
 (defconstant lisp-linkage-space-core-entry-type-code 3882)
 (defconstant static-constants-core-entry-type-code 3883)
+(defconstant link-offsets-core-entry-type-code 3884)
 (defconstant end-core-entry-type-code 3840)
 
 (defconstant dynamic-core-space-id 1)
