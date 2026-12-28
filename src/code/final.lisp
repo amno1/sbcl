@@ -512,10 +512,11 @@ Examples:
       (sb-unix:pthread-kill (sb-thread::thread-os-thread thread) sb-unix:sigterm)
       (sb-thread:join-thread thread)))
   (let ((thread *finalizer-thread*))
-    (aver (sb-thread::thread-p thread))
-    (without-interrupts ;; don't unwind while holding finalizer_mutex
-      (alien-funcall (extern-alien "finalizer_thread_stop" (function void))))
-    (sb-thread:join-thread thread))
+    (when thread ; there is none if *START-FINALIZER-THREAD* was NIL
+      (aver (sb-thread::thread-p thread))
+      (without-interrupts ;; don't unwind while holding finalizer_mutex
+        (alien-funcall (extern-alien "finalizer_thread_stop" (function void))))
+      (sb-thread:join-thread thread)))
   (sb-thread::%dispose-thread-structs))
 )
 

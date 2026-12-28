@@ -440,13 +440,15 @@ are running is not supported."
             ;; but newborn threads are not exposed in SB-THREAD:LIST-ALL-THREADS.
             ;; So we need to go lower-level to sense whether any exist.
             (> (sb-thread::avl-count sb-thread::*all-threads*) 1))
-      (sb-impl::finalizer-thread-start)
+      (when sb-impl::*start-finalizer-thread*
+        (sb-impl::finalizer-thread-start))
       (error "Cannot fork with multiple threads running."))
     (sb-sys:without-interrupts
       (let ((pid (posix-fork)))
         (when (= pid 0)                 ; child
           (alien-funcall (extern-alien "sb_posix_after_fork" (function void))))
-        #+sb-thread (sb-impl::finalizer-thread-start)
+        #+sb-thread (when sb-impl::*start-finalizer-thread*
+                      (sb-impl::finalizer-thread-start))
         pid)))
   (export 'fork :sb-posix)
 
