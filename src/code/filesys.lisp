@@ -666,8 +666,17 @@ it does not exist or if it is a file or a symbolic link."
           (delete-dir physical)))))
 
 
+;; The directory is looked for on the first call and not at startup, because
+;; the search is a noticeable part of the startup time and most programs never
+;; ask. A relative result of the search depends on the directory which is
+;; current at that call.
 (defun sbcl-homedir-pathname ()
-  sb-sys::*sbcl-homedir-pathname*)
+  (or sb-sys::*sbcl-homedir-pathname*
+      (setf sb-sys::*sbcl-homedir-pathname*
+            (handler-case (%sbcl-homedir-pathname)
+              (error (condition)
+                (warn "Error finding SBCL's home directory:~%  ~a" condition)
+                nil)))))
 
 (defun %sbcl-homedir-pathname ()
   ;; Should we absoluteize this if it was obtained automatically?
