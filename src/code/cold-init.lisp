@@ -449,6 +449,11 @@ process to continue normally."
 
 (sb-vm::define-cpu-specific-routine-symbols)
 
+;;; A program which is over in a few milliseconds can set this to NIL before it
+;;; is saved, so that its startup doesn't pay for a thread it won't use. Then
+;;; finalizers and after-GC hooks don't run.
+(define-load-time-global *start-finalizer-thread* t)
+
 (defun reinit (total)
   ;; WITHOUT-GCING implies WITHOUT-INTERRUPTS.
   (without-gcing
@@ -475,7 +480,7 @@ process to continue normally."
     (sb-debug::disable-debugger))
   (sb-vm::setup-cpu-specific-routines)
   (call-hooks "initialization" *init-hooks*)
-  #+sb-thread (finalizer-thread-start))
+  #+sb-thread (when *start-finalizer-thread* (finalizer-thread-start)))
 
 ;;;; some support for any hapless wretches who end up debugging cold
 ;;;; init code
