@@ -419,6 +419,7 @@ sufficiently motivated to do lengthy fixes."
   ;; Try to shrink the pathname cache. It might be largely nulls
   (rebuild-pathname-cache)
   (sb-vm::restore-cpu-specific-routines)
+  (setf *saved-package-vector* *id->package*)
   ;; Do this last, to have some hope of printing if we need to.
   (stream-deinit)
   (setf sb-c::*compile-elapsed-time* 0

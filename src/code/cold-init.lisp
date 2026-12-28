@@ -461,7 +461,7 @@ process to continue normally."
     ;; can be called, as pretty much anything can assume that it is set.
     (when total ; newly started process, and not a failed save attempt
       (sb-thread::init-main-thread)
-      (rebuild-package-vector))
+      (setf *id->package* (shiftf *saved-package-vector* nil)))
     ;; Initialize streams next, so that any errors can be printed
     (stream-reinit t)
     (rebuild-pathname-cache)

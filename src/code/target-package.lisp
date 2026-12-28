@@ -2144,6 +2144,11 @@ PACKAGE."
 ;;; list of (string . list-of-string) to initialize the USE/USED-BY lists
 (declaim (global *!initial-package-graph*))
 
+;;; *ID->PACKAGE* is held by a variable of the C runtime, which saving a core
+;;; clears. This keeps the vector in the saved core, so that starting it takes
+;;; one store instead of a loop over all packages.
+(define-load-time-global *saved-package-vector* nil)
+
 (defun rebuild-package-vector ()
   (let ((max-id 0))
     (do-packages (pkg)
