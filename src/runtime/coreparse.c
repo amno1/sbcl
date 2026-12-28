@@ -347,6 +347,7 @@ static void adjust_pointers(lispobj *where, sword_t n_words, struct heap_adjust*
 
 #include "var-io.h"
 #include "align.h"
+#include "link-offsets.h"
 static void
 adjust_code_refs(struct heap_adjust __attribute__((unused)) *adj,
                  struct code __attribute__((unused)) *code)
@@ -1643,6 +1644,7 @@ load_core_file(char *file, os_vm_offset_t file_offset, int merge_core_pages)
             if (linkage_space) initial_linkage_table_count = linkage_table_count;
             break;
         case LINK_OFFSETS_CORE_ENTRY_TYPE_CODE:
+            link_offsets_load(ptr, remaining_len * N_WORD_BYTES);
             break;
         case PAGE_TABLE_CORE_ENTRY_TYPE_CODE:
             // elements = n-ptes, nbytes, data-page

@@ -29,6 +29,7 @@
 #include "immobile-space.h"
 #include "code.h"
 #include "search.h"
+#include "link-offsets.h"
 #if defined(LISP_FEATURE_OS_PROVIDES_DLOPEN) && !defined(LISP_FEATURE_WIN32)
 # include <dlfcn.h>
 #endif
@@ -219,6 +220,14 @@ int alien_linkage_table_n_prelinked;
 int alien_linkage_table_n_required;
 extern lispobj* get_alien_linkage_table_initializer();
 
+// The address for linkage entry INDEX: the one recorded in the core if it can
+// be used, and otherwise whatever a lookup of NAME finds.
+static void* linkage_address(int index, char* name)
+{
+    void* address = link_offsets_address(index);
+    return address ? address : os_dlsym_default(name);
+}
+
 /* Look up the symbols after the required ones, such as those which loaded code
  * refers to, because that is much faster here than in Lisp. Stop at the first
  * one that isn't found. Lisp looks up the rest once it has reopened the shared
@@ -231,7 +240,7 @@ static void link_other_symbols(struct vector* name_table, int first)
         bool is_data = listp(item);
         lispobj name = is_data ? CONS(item)->car : item;
         if (!simple_base_string_p(name)) break;
-        void* address = os_dlsym_default(vector_sap(name));
+        void* address = linkage_address(i, vector_sap(name));
         if (!address) break;
         arch_write_linkage_table_entry(i, address, is_data);
     }
@@ -261,12 +270,13 @@ void os_link_runtime(lispobj vector, lispobj count)
         }
     } else { // Process only 'count' entries by looking them up
         int n = alien_linkage_table_n_required = count;
+        link_offsets_select(fixnum_value(name_table->data[0]));
         for ( ; n-- ; linkage_index++, name_index += 2 ) {
             lispobj item = name_table->data[name_index];
             bool is_data = listp(item);
             lispobj c_symbol_name = is_data ? CONS(item)->car : item;
             char *namechars = vector_sap(c_symbol_name);
-            void* result = os_dlsym_default(namechars);
+            void* result = linkage_address(linkage_index, namechars);
             if (result) {
                 arch_write_linkage_table_entry(linkage_index, result, is_data);
             } else { // startup might or might not work. ymmv
