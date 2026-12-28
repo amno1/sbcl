@@ -96,8 +96,12 @@
     (with-system-mutex ((hash-table-lock ht))
       (if full-scan
           ;; Look up everything; this is for image restart or library unload.
-          (dohash ((key index) ht)
-            (recheck key index))
+          ;; Indices are given out in order and entries are never removed, so
+          ;; there is nothing to do when the first N-PRELINKED are all of them,
+          ;; which is usual at restart because the runtime has linked them.
+          (when (> (hash-table-count ht) n-prelinked)
+            (dohash ((key index) ht)
+              (recheck key index)))
           ;; Look up only the currently undefined foreign symbols
           (dolist (key (cdr info))
             (recheck key (the (not null) (gethash key ht)))))
