@@ -7,14 +7,21 @@
  * would give the same answers. Otherwise every symbol is looked up as before.
  */
 #define _GNU_SOURCE /* for dl_iterate_phdr */
+#include <cpuid.h>
+#include <dlfcn.h>
 #include <link.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/auxv.h>
 
+#include "genesis/cons.h"
+#include "runtime.h"
 #include "link-offsets.h"
 
 #define MAX_OBJECTS 16
+/* The entries have to fit in the core header, which is one page. */
+#define MAX_ENTRIES 2000
+#define LINK_OFFSETS_MAGIC 0x3153464f4b4e494cUL /* "LINKOFS1" */
 
 struct object_id {
     uint8_t length;
@@ -26,6 +33,17 @@ struct loaded_object {
     uintptr_t start;
     uintptr_t end;
     struct object_id id;
+};
+
+/* What a core holds. One word per symbol follows it: the object's number plus
+ * one in the high half and the offset in the low half, or zero if the symbol
+ * has to be looked up by name. */
+struct link_table {
+    uint64_t magic;
+    uint64_t n_entries;
+    uint64_t n_objects;
+    uint32_t cpu[8];
+    struct object_id objects[MAX_OBJECTS];
 };
 
 /* The objects loaded when the runtime started. -1 means they can't be used. */
@@ -82,6 +100,27 @@ static int note_object(struct dl_phdr_info *info, size_t size, void *arg)
     return 0;
 }
 
+/* glibc picks some functions, such as memcpy, to suit the CPU. */
+static void cpu_signature(uint32_t cpu[8])
+{
+    unsigned int a, b, c, d;
+    memset(cpu, 0, 8 * sizeof *cpu);
+    if (__get_cpuid(1, &a, &b, &c, &d)) {
+        cpu[0] = a;
+        cpu[1] = c;
+        cpu[2] = d;
+    }
+    if (__get_cpuid_count(7, 0, &a, &b, &c, &d)) {
+        cpu[3] = b;
+        cpu[4] = c;
+        cpu[5] = d;
+    }
+    if (cpu[1] & (1u << 27)) { /* OSXSAVE */
+        __asm__("xgetbv" : "=a" (a), "=d" (d) : "c" (0));
+        cpu[6] = a;
+    }
+}
+
 /* Note the loaded objects. This has to happen before the core is loaded,
  * which may load libzstd, and before Lisp can load more. */
 void link_offsets_note_objects(void)
@@ -91,4 +130,41 @@ void link_offsets_note_objects(void)
         n_objects = -1;
     else
         dl_iterate_phdr(note_object, 0);
+}
+
+static uint64_t encode_address(uintptr_t address)
+{
+    int i;
+    for (i = 0; i < n_objects; i++)
+        if (address >= objects[i].start && address < objects[i].end
+            && address - objects[i].base <= UINT32_MAX)
+            return (uint64_t)(i+1) << 32 | (address - objects[i].base);
+    return 0;
+}
+
+/* Return a new table for the symbols in NAMES and store its length in words in
+ * NWORDS. Return zero if nothing can be recorded. */
+uint64_t *link_offsets_collect(struct vector *names, int *nwords)
+{
+    int i, total = fixnum_value(names->data[0]);
+    if (n_objects < 0 || total > MAX_ENTRIES) return 0;
+    size_t nbytes = sizeof (struct link_table) + total * sizeof (uint64_t);
+    struct link_table *table = checked_malloc(nbytes);
+    uint64_t *words = (uint64_t*)(table + 1);
+    memset(table, 0, nbytes);
+    table->magic = LINK_OFFSETS_MAGIC;
+    table->n_entries = total;
+    table->n_objects = n_objects;
+    cpu_signature(table->cpu);
+    for (i = 0; i < n_objects; i++)
+        table->objects[i] = objects[i].id;
+    for (i = 0; i < total; i++) {
+        lispobj item = names->data[2+2*i];
+        lispobj name = listp(item) ? CONS(item)->car : item;
+        if (simple_base_string_p(name))
+            words[i] = encode_address((uintptr_t)dlsym(RTLD_DEFAULT,
+                                                       vector_sap(name)));
+    }
+    *nwords = nbytes / N_WORD_BYTES;
+    return (uint64_t*)table;
 }

@@ -35,6 +35,7 @@
 #include "genesis/vector.h"
 #include "immobile-space.h"
 #include "search.h"
+#include "link-offsets.h"
 
 #ifdef LISP_FEATURE_SB_CORE_COMPRESSION
 # include "var-io.h"
@@ -277,6 +278,19 @@ static lispobj required_foreign_symbols()
     return ht->pairs;
 }
 
+static void write_link_offsets(FILE *file)
+{
+    int nwords;
+    uint64_t *words =
+        link_offsets_collect(VECTOR(required_foreign_symbols()), &nwords);
+    if (!words) return;
+    write_lispobj(LINK_OFFSETS_CORE_ENTRY_TYPE_CODE, file);
+    write_lispobj(2+nwords, file); // +2 for the entry header itself
+    if (fwrite(words, N_WORD_BYTES, nwords, file) != (size_t)nwords)
+        perror(GENERAL_WRITE_FAILURE_MSG);
+    free(words);
+}
+
 void save_to_filehandle(FILE *file, char *filename, lispobj init_function,
                         bool make_executable,
                         int save_runtime_options,
@@ -437,6 +451,8 @@ void save_to_filehandle(FILE *file, char *filename, lispobj init_function,
     write_lispobj(required_foreign_symbols(), file);
     write_lispobj(tls_map_starting_offset, file);
     write_lispobj(init_function, file);
+
+    write_link_offsets(file);
 
 #ifdef LISP_FEATURE_GENERATIONAL
     {
