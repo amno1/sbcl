@@ -9,8 +9,11 @@
 
 #if defined LISP_FEATURE_X86_64 && defined LISP_FEATURE_LINUX
 void link_offsets_note_objects(void);
+uint64_t *link_offsets_collect(struct vector *names, int *nwords);
 #else
 static inline void link_offsets_note_objects(void) {}
+static inline uint64_t *link_offsets_collect(struct vector *names, int *nwords)
+{ (void)names; (void)nwords; return 0; }
 #endif
 
 #endif
