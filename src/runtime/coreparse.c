@@ -47,7 +47,7 @@
 #include <errno.h>
 
 #ifdef LISP_FEATURE_SB_CORE_COMPRESSION
-# include <zstd.h>
+# include "var-io.h"
 #endif
 
 /* build_id must match between the C code and .core file because a core
@@ -190,7 +190,7 @@ static void inflate_core_bytes(int fd, os_vm_offset_t offset,
         lose("Unable to lseek() on corefile");
 
     int ret;
-    size_t buf_size = ZSTD_DStreamInSize();
+    size_t buf_size = zstd()->DStreamInSize();
     unsigned char* buf = checked_malloc(buf_size);
     ZSTD_inBuffer input;
     input.src = buf;
@@ -201,12 +201,12 @@ static void inflate_core_bytes(int fd, os_vm_offset_t offset,
     output.size = len;
     output.pos = 0;
 
-    ZSTD_DStream *stream = ZSTD_createDStream();
+    ZSTD_DStream *stream = zstd()->createDStream();
     if (stream == NULL)
         lose("unable to create zstd decompression context");
-    ret = ZSTD_initDStream(stream);
-    if (ZSTD_isError(ret))
-        lose("ZSTD_initDStream failed with error: %s", ZSTD_getErrorName(ret));
+    ret = zstd()->initDStream(stream);
+    if (zstd()->isError(ret))
+        lose("ZSTD_initDStream failed with error: %s", zstd()->getErrorName(ret));
 
     /* Read in exactly one frame. */
     do {
@@ -215,13 +215,13 @@ static void inflate_core_bytes(int fd, os_vm_offset_t offset,
             lose("unable to read core file (errno = %i)", errno);
         input.size = count;
         input.pos = 0;
-        ret = ZSTD_decompressStream(stream, &output, &input);
-        if (ZSTD_isError(ret))
+        ret = zstd()->decompressStream(stream, &output, &input);
+        if (zstd()->isError(ret))
             lose("ZSTD_decompressStream failed with error: %s",
-                 ZSTD_getErrorName(ret));
+                 zstd()->getErrorName(ret));
     } while (ret != 0);
 
-    ZSTD_freeDStream(stream);
+    zstd()->freeDStream(stream);
     free(buf);
 }
 #endif

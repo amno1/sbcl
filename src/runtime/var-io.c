@@ -21,8 +21,56 @@
 # include "code.h"
 # include "interr.h" // for lose()
 # include "thread.h"
+# ifdef LOAD_ZSTD_ON_DEMAND
+#  include <dlfcn.h>
+#  include <pthread.h>
+#  include "interrupt.h"
+# endif
 #endif
 #include <string.h>
+
+#ifdef LISP_FEATURE_SB_CORE_COMPRESSION
+#ifdef LOAD_ZSTD_ON_DEMAND
+static struct zstd_functions zstd_table;
+
+static void load_zstd(void)
+{
+    void* library = dlopen("libzstd.so.1", RTLD_NOW | RTLD_GLOBAL);
+    if (!library) lose("can't load libzstd: %s", dlerror());
+#define ZSTD_LOOK_UP(name) \
+    zstd_table.name = (__typeof__(ZSTD_##name)*)dlsym(library, "ZSTD_" #name); \
+    if (!zstd_table.name) lose("libzstd has no ZSTD_" #name);
+    FOR_ZSTD_FUNCTIONS(ZSTD_LOOK_UP)
+#undef ZSTD_LOOK_UP
+}
+
+struct zstd_functions* zstd(void)
+{
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    static int loaded;
+    if (!__atomic_load_n(&loaded, __ATOMIC_ACQUIRE)) {
+        // A stop-for-GC signal must not arrive while the dynamic loader is
+        // busy, because the collecting thread might want the loader too.
+        sigset_t old;
+        block_blockable_signals(&old);
+        pthread_once(&once, load_zstd);
+        thread_sigmask(SIG_SETMASK, &old, 0);
+        __atomic_store_n(&loaded, 1, __ATOMIC_RELEASE);
+    }
+    return &zstd_table;
+}
+#else
+struct zstd_functions* zstd(void)
+{
+    static struct zstd_functions table = {
+#define ZSTD_ADDRESS(name) ZSTD_##name,
+        FOR_ZSTD_FUNCTIONS(ZSTD_ADDRESS)
+#undef ZSTD_ADDRESS
+    };
+    return &table;
+}
+#endif
+#endif
 
 // Read a variable-length encoded 32-bit integer from SOURCE and
 // return its value.
@@ -140,10 +188,10 @@ int compress_vector(lispobj vector, size_t used_length) {
 
     char prefix[5];
     int prefix_length = pack_varint(used_length, prefix);
-    size_t buf_size = ZSTD_compressBound(used_length);
+    size_t buf_size = zstd()->compressBound(used_length);
     char* buf = checked_malloc(buf_size);
-    size_t new_length = ZSTD_compress(buf, buf_size, v->data, used_length, 22);
-    if (ZSTD_isError(new_length)) {
+    size_t new_length = zstd()->compress(buf, buf_size, v->data, used_length, 22);
+    if (zstd()->isError(new_length)) {
         free(buf);
         return 0;
     }
@@ -217,8 +265,8 @@ int decompress_vector(lispobj l_input, int input_offset,
         if (iSize == 0) lose("ZSTD API usage error");
         size_t decodedSize = ZSTD_decompressContinue(dctx, output_ptr, remainingCapacity,
                                                      input_ptr, iSize);
-        if (ZSTD_isError(decodedSize))
-            lose("ZSTD_decompressContinue failed: %s", ZSTD_getErrorName(decodedSize));
+        if (zstd()->isError(decodedSize))
+            lose("ZSTD_decompressContinue failed: %s", zstd()->getErrorName(decodedSize));
         input_ptr += iSize;
         regeneratedSize += decodedSize;
         output_ptr += decodedSize;
@@ -230,10 +278,10 @@ int decompress_vector(lispobj l_input, int input_offset,
     else
         ZSTD_freeDCtx(dctx);
 #else
-    size_t result = ZSTD_decompress(output_buffer, buffer_length, src, compressedsize);
+    size_t result = zstd()->decompress(output_buffer, buffer_length, src, compressedsize);
     if (result != (size_t)buffer_length)
         lose("Zstd uncompressed size is wrong for input %p: %ld vs %d (%s)",
-             (void*)l_input, result, buffer_length, ZSTD_getErrorName(result));
+             (void*)l_input, result, buffer_length, zstd()->getErrorName(result));
 #endif
 
     return 1;

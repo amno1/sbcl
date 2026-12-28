@@ -37,7 +37,7 @@
 #include "search.h"
 
 #ifdef LISP_FEATURE_SB_CORE_COMPRESSION
-# include <zstd.h>
+# include "var-io.h"
 #endif
 #define COMPRESSION_LEVEL_NONE INT_MIN
 
@@ -99,7 +99,7 @@ write_bytes_to_file(FILE * file, char *addr, size_t bytes, int compression)
         input.size = bytes;
         input.pos = 0;
 
-        size_t buf_size = ZSTD_CStreamOutSize();
+        size_t buf_size = zstd()->CStreamOutSize();
         unsigned char* buf = checked_malloc(buf_size);
         ZSTD_outBuffer output;
         output.dst = buf;
@@ -107,22 +107,22 @@ write_bytes_to_file(FILE * file, char *addr, size_t bytes, int compression)
 
         unsigned char * written, * end;
         size_t total_written = 0;
-        ZSTD_CStream *stream = ZSTD_createCStream();
+        ZSTD_CStream *stream = zstd()->createCStream();
         if (stream == NULL)
             lose("failed to create zstd compression context");
-        ret = ZSTD_initCStream(stream, compression);
-        if (ZSTD_isError(ret))
+        ret = zstd()->initCStream(stream, compression);
+        if (zstd()->isError(ret))
             lose("ZSTD_initCStream failed with error: %s",
-                 ZSTD_getErrorName(ret));
+                 zstd()->getErrorName(ret));
         do {
             output.pos = 0;
             if (input.pos < bytes)
-                ret = ZSTD_compressStream(stream, &output, &input);
+                ret = zstd()->compressStream(stream, &output, &input);
             else
-                ret = ZSTD_endStream(stream, &output);
-            if (ZSTD_isError(ret))
+                ret = zstd()->endStream(stream, &output);
+            if (zstd()->isError(ret))
                 lose("ZSTD_compressStream2 failed with error: %s",
-                     ZSTD_getErrorName(ret));
+                     zstd()->getErrorName(ret));
             written = buf;
             end = buf + output.pos;
             total_written += output.pos;
@@ -139,7 +139,7 @@ write_bytes_to_file(FILE * file, char *addr, size_t bytes, int compression)
         printf("compressed %zu bytes into %zu at level %i\n",
                bytes, total_written, compression);
 
-        ZSTD_freeCStream(stream);
+        zstd()->freeCStream(stream);
         free(buf);
 #endif
     } else {
