@@ -172,7 +172,8 @@ The following &KEY arguments are defined:
     supporting immobile code -- these are functions and/or function
     names whose code is placed first in the core, in the given order.
     Listing what a program runs when it starts puts that code on few
-    pages, so it starts faster. Names with no code to move are ignored.
+    pages, so it starts faster. SBCL's own startup functions are placed
+    after them. Names with no code to move are ignored.
     The complete set of reachable objects is not affected per se. This
     argument is meaningless if neither enabling precondition holds.
 
@@ -681,10 +682,20 @@ sufficiently motivated to do lengthy fixes."
         (when (immobile-space-obj-p code)
           code)))))
 
+;;; The symbols of *STARTUP-FUNCTION-NAMES* which exist here.
+#+immobile-code
+(defun startup-functions ()
+  (loop for (package-name . names) in *startup-function-names*
+        for package = (find-package package-name)
+        when package
+          nconc (loop for name in names
+                      for symbol = (find-symbol name package)
+                      when symbol collect symbol)))
+
 ;;; Choose the order of code in the saved core, which decides how many pages
 ;;; a program touches when it runs. The assembler routines come first, then
-;;; what they call, then the functions in ROOTS in their given order, and
-;;; then everything else.
+;;; what they call, then the functions in ROOTS in their given order, then
+;;; those SBCL itself runs to start, and then everything else.
 #+immobile-code
 (defun choose-code-component-order (&optional roots)
   (let ((ordering (make-array 10000 :adjustable t :fill-pointer 0))
@@ -700,7 +711,7 @@ sufficiently motivated to do lengthy fixes."
       ;; Place functions called by assembler routines next.
       (dovector (f +static-fdefns+)
         (emplace (fun-code-header (symbol-function f))))
-      (dolist (root roots)
+      (dolist (root (append roots (startup-functions)))
         (let ((code (movable-code-of root)))
           (when code
             (emplace code))))

@@ -738,4 +738,5 @@
   "src/code/repack-xref"
   "src/code/purify"
   "src/code/module"
+  "src/code/startup-order"
   "src/code/save"))
