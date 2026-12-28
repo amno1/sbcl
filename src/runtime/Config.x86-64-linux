@@ -36,7 +36,9 @@ ifdef LISP_FEATURE_SB_THREAD
 endif
 
 ifdef LISP_FEATURE_SB_CORE_COMPRESSION
-  OS_LIBS += -lzstd
+  # libzstd isn't linked, because that would make every process slower to
+  # start. var-io.c loads it when it is first needed.
+  CFLAGS += -DLOAD_ZSTD_ON_DEMAND
 endif
 
 ifdef HAVE_LIBUNWIND
