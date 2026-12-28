@@ -49,6 +49,8 @@ struct link_table {
 /* The objects loaded when the runtime started. -1 means they can't be used. */
 static struct loaded_object objects[MAX_OBJECTS];
 static int n_objects = -1;
+static struct link_table *saved;
+static uint64_t *entries; /* set only if the saved table fits this process */
 
 static void find_build_id(char *note, char *end, size_t align,
                           struct object_id *id)
@@ -121,6 +123,33 @@ static void cpu_signature(uint32_t cpu[8])
     }
 }
 
+static int table_fits(struct link_table *table, int total)
+{
+    uint32_t cpu[8];
+    int i;
+    if (n_objects < 0 || table->n_objects != (uint64_t)n_objects
+        || table->n_entries != (uint64_t)total)
+        return 0;
+    cpu_signature(cpu);
+    if (memcmp(cpu, table->cpu, sizeof cpu)) return 0;
+    for (i = 0; i < n_objects; i++)
+        if (memcmp(&objects[i].id, &table->objects[i], sizeof objects[i].id))
+            return 0;
+    return 1;
+}
+
+/* Keep a copy of the table which the core header holds. */
+void link_offsets_load(void *data, size_t nbytes)
+{
+    struct link_table *table = data;
+    if (nbytes < sizeof *table || table->magic != LINK_OFFSETS_MAGIC
+        || table->n_entries > MAX_ENTRIES
+        || nbytes < sizeof *table + table->n_entries * sizeof *entries)
+        return;
+    saved = checked_malloc(nbytes);
+    memcpy(saved, data, nbytes);
+}
+
 /* Note the loaded objects. This has to happen before the core is loaded,
  * which may load libzstd, and before Lisp can load more. */
 void link_offsets_note_objects(void)
@@ -130,6 +159,22 @@ void link_offsets_note_objects(void)
         n_objects = -1;
     else
         dl_iterate_phdr(note_object, 0);
+}
+
+/* Decide whether the recorded offsets for TOTAL symbols can be used. */
+void link_offsets_select(int total)
+{
+    if (saved && table_fits(saved, total))
+        entries = (uint64_t*)(saved + 1);
+}
+
+/* The address of symbol INDEX, or zero if it has to be looked up. */
+void *link_offsets_address(int index)
+{
+    uint64_t entry = entries ? entries[index] : 0;
+    uint64_t number = entry >> 32;
+    if (!number || number > (uint64_t)n_objects) return 0;
+    return (void*)(objects[number-1].base + (uint32_t)entry);
 }
 
 static uint64_t encode_address(uintptr_t address)
