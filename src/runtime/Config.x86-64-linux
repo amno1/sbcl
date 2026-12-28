@@ -26,6 +26,9 @@ OS_SRC = linux-os.c linux-mman.c x86-64-linux-os.c link-offsets.c
 # interface, though.:-| As far as I (WHN 2002-05-19) know, no one is
 # working on one and it would be a nice thing to have.)
 LINKFLAGS += -Wl,--export-dynamic
+# A saved core only records foreign symbol offsets for a runtime with a build
+# ID, and not every compiler adds one by default.
+LINKFLAGS += -Wl,--build-id
 OS_LIBS = -ldl
 
 ifdef LISP_FEATURE_LARGEFILE
