@@ -24,6 +24,11 @@ run_sbcl <<EOF
 EOF
 
 run_sbcl_with_core "$core" --no-sysinit --no-userinit <<EOF
+  ;; SBCL's own startup functions are placed early without being listed.
+  (assert (< (- (sb-kernel:get-lisp-obj-address
+                 (sb-kernel:fun-code-header #'sb-impl::%make-fd-stream))
+                sb-vm:text-space-start)
+             (* 512 1024)))
   (defun code-offset (name)
     (- (sb-kernel:get-lisp-obj-address
         (sb-kernel:fun-code-header (fdefinition name)))
