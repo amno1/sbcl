@@ -1642,6 +1642,8 @@ load_core_file(char *file, os_vm_offset_t file_offset, int merge_core_pages)
              * any particular cell. Leave this 0 if the space pointer is null */
             if (linkage_space) initial_linkage_table_count = linkage_table_count;
             break;
+        case LINK_OFFSETS_CORE_ENTRY_TYPE_CODE:
+            break;
         case PAGE_TABLE_CORE_ENTRY_TYPE_CODE:
             // elements = n-ptes, nbytes, data-page
             // The spaces are mapped now, and nothing has written to them.

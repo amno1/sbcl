@@ -994,6 +994,8 @@
            (format nil "Build ID [~a] len=~D ptr=~D actual-len=~D, gc=~A~%"
                    string len ptr (length string) *heap-arrangement*)))
         (#.runtime-options-magic) ; ignore
+        ;; A core rewritten here has no offsets, so its symbols are looked up.
+        (#.link-offsets-core-entry-type-code)
         (#.static-constants-core-entry-type-code
          ;; DO-CORE-HEADER-ENTRY subtracts 2 from LEN, but we want _all_ the words
          (setq constants (loop for i from (- ptr 2) repeat (+ len 2)
