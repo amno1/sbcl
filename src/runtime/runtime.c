@@ -60,6 +60,7 @@
 
 #include "genesis/static-symbols.h"
 #include "genesis/symbol.h"
+#include "link-offsets.h"
 
 /* Make a few things callable from a C debugger in #+sb-devel.
  * See tests/runtime-searches.test.sh. */
@@ -1090,6 +1091,7 @@ initialize_lisp(int argc, char *argv[], char *envp[])
      * we get here? There will have been several in dynamic_init();
      * interrupt_init() can calloc(); gc_init() calloc()s. And any
      * preceding stdio usage might have malloc()ed too.) */
+    link_offsets_note_objects();
     struct initfunctions initfun
         = load_core_file(core_string, embedded_core_offset, merge_core_pages);
     if (!initfun.lispfun) lose("couldn't find initial function");
