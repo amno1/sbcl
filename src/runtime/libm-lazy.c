@@ -54,7 +54,9 @@ static const struct { char* name; void* stub; } functions[LIBM_COUNT] = {
 static void* found[LIBM_COUNT];
 static pthread_once_t loaded = PTHREAD_ONCE_INIT;
 
-static void redirect_entries(void)
+/* Point the linkage table entries which hold a stub straight into libm. This
+ * does nothing while libm isn't loaded. */
+void libm_redirect_entries(void)
 {
     int index, i;
     for (index = 0; index < alien_linkage_table_n_prelinked; ++index)
@@ -74,7 +76,7 @@ static void load(void)
     dlopen("libm.so.6", RTLD_NOW | RTLD_GLOBAL);
     for (i = 0; i < LIBM_COUNT; ++i)
         found[i] = dlsym(RTLD_DEFAULT, functions[i].name);
-    redirect_entries();
+    libm_redirect_entries();
     thread_sigmask(SIG_SETMASK, &old, 0);
 }
 

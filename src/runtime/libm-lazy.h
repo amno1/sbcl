@@ -9,6 +9,7 @@ extern int alien_linkage_table_n_prelinked;
 void arch_redirect_linkage_table_entry(int index, void* from, void* to);
 
 void libm_load(void);
+void libm_redirect_entries(void);
 void* libm_stub(char* name);
 void* libm_address(char* name);
 

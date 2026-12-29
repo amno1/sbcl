@@ -292,6 +292,11 @@ void os_link_runtime(lispobj vector, lispobj count)
             }
         }
         link_other_symbols(name_table, count);
+#ifdef LOAD_LIBM_ON_DEMAND
+        /* A lookup which found nothing loads libm, and entries which weren't
+         * counted as linked yet then still hold their stubs. */
+        libm_redirect_entries();
+#endif
     }
 }
 
