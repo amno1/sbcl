@@ -397,3 +397,41 @@ more."
                   (residual-near-zero ax low-exponent)
                 (values m r rr))
               (values m r rr)))))))
+
+;;;; The functions
+
+(declaim (inline sin-compose cos-compose))
+
+(defun sin-compose (m r rr)
+  "Return sin of M*pi/32 + R + RR, from the table entry M."
+  (declare (type (unsigned-byte 6) m)
+           (type double-float r)
+           (type double-float rr))
+  (let* ((i (* 4 m))
+         (tc (aref **sincos** i))
+         (ts (aref **sincos** (+ i 2)))
+         (r2 (* r r))
+         (cp (poly3 r2 +mc1+ +mc2+ +mc3+))
+         (sp (poly3 r2 +ms1+ +ms2+ +ms3+))
+         (big (fma r tc ts))
+         (poly (fma tc (* r sp) (* ts cp)))
+         (tail (fma r (aref **sincos** (+ i 1)) (aref **sincos** (+ i 3))))
+         (cor (fma rr (fnma r ts tc) (fma r tc (- ts big)))))
+    (+ big (fma r2 poly (+ tail cor)))))
+
+(defun cos-compose (m r rr)
+  "Return cos of M*pi/32 + R + RR, from the table entry M."
+  (declare (type (unsigned-byte 6) m)
+           (type double-float r)
+           (type double-float rr))
+  (let* ((i (* 4 m))
+         (tc (aref **sincos** i))
+         (ts (aref **sincos** (+ i 2)))
+         (r2 (* r r))
+         (cp (poly3 r2 +mc1+ +mc2+ +mc3+))
+         (sp (poly3 r2 +ms1+ +ms2+ +ms3+))
+         (big (fnma r ts tc))
+         (poly (fnma ts (* r sp) (* tc cp)))
+         (tail (fnma r (aref **sincos** (+ i 3)) (aref **sincos** (+ i 1))))
+         (cor (fma rr (fnma r tc (- ts)) (fnma r ts (- tc big)))))
+    (+ big (fma r2 poly (+ tail cor)))))
