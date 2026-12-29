@@ -489,3 +489,27 @@ boxing it."
 
 (def-out-of-line sin-call sin-halves sin-reduced)
 (def-out-of-line cos-call cos-halves cos-reduced)
+
+;;;; The replacements for the calls to libm
+
+(declaim (inline sb-kernel:%sin sb-kernel:%cos))
+
+(defun sb-kernel:%sin (x)
+  "Return the sine of X."
+  (declare (type double-float x))
+  (sb-ext:truly-the
+   (double-float -1d0 1d0)
+   (let ((ax (abs-bits x)))
+     (if (< ax +piby2-bits+)
+         (sin-direct x ax)
+         (sin-call x)))))
+
+(defun sb-kernel:%cos (x)
+  "Return the cosine of X."
+  (declare (type double-float x))
+  (sb-ext:truly-the
+   (double-float -1d0 1d0)
+   (let ((ax (abs-bits x)))
+     (if (< ax +piby2-bits+)
+         (cos-direct x ax)
+         (cos-call x)))))

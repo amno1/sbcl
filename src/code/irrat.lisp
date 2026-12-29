@@ -86,6 +86,9 @@
 ;;; trigonometric
 (def-math-rtn "sin" 1)
 (def-math-rtn "cos" 1)
+;;; With :SB-LISP-LIBM, warm load replaces %SIN and %COS with Lisp ones, so the
+;;; cold core must not inline their calls to libm.
+#+sb-lisp-libm (declaim (notinline %sin %cos))
 (def-math-rtn "tan" 1)
 (def-math-rtn "atan" 1)
 (def-math-rtn "atan2" 2)
