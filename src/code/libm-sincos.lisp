@@ -348,3 +348,52 @@ fraction. LOW-EXPONENT is the low three bits of the argument's exponent."
                              (logandc2 high (ash 1 52))
                              sign))
          (low-part low (+ exponent 1023) sign))))))
+
+(declaim (inline word-double residual reduce-huge))
+
+(defun word-double (word)
+  "Return the double nearest to the integer WORD, which has up to 64 bits."
+  (declare (type (unsigned-byte 64) word))
+  ;; FLOAT is a full call which boxes WORD when the top bit can be set.
+  (if (< word (ash 1 63))
+      (float word 1d0)
+      ;; Halve it, keeping the bit which drops out so that rounding sees it.
+      (* 2d0 (float (logior (ash word -1) (logand word 1)) 1d0))))
+
+(defun residual (w0 w1 negate low-exponent)
+  "Return R and RR from the two highest words W0 and W1 of the fraction,
+negated if NEGATE is true. LOW-EXPONENT is the low three bits of the
+argument's exponent."
+  (declare (type (unsigned-byte 50) w0)
+           (type (unsigned-byte 64) w1)
+           (type (integer 0 7) low-exponent))
+  (let* ((d0 (if negate (- (float w0 1d0)) (float w0 1d0)))
+         (d1 (if negate (- (word-double w1)) (word-double w1)))
+         (scale (aref **pi2-high** low-exponent))
+         (high (* d0 scale))
+         (low (+ (+ (fms d0 scale high)
+                    (* d0 (aref **pi2-low** low-exponent)))
+                 (* d1 (aref **pi2-next** low-exponent))))
+         (r (+ high low)))
+    (values r (+ (- high r) low))))
+
+(defun reduce-huge (ax)
+  "Return M, R and RR for the magnitude with the bits AX, which is 2^18 or
+more."
+  (declare (type (unsigned-byte 63) ax))
+  (let* ((low-exponent (logand (- (ash ax -52) 1023) 7))
+         (shift (- 50 low-exponent)))
+    (multiple-value-bind (w0 w1) (two-by-pi-product ax)
+      (let* ((half (ldb (byte 1 (1- shift)) w0))
+             (flip (if (= half 1) (u64 -1) 0))
+             (m (ldb (byte 6 0) (+ (ash w0 (- shift)) half))))
+        (multiple-value-bind (r rr)
+            (residual (logand (logxor w0 flip) (1- (ash 1 shift)))
+                      (logxor w1 flip)
+                      (= half 1)
+                      low-exponent)
+          (if (< (abs-bits r) +near-zero-bits+)
+              (multiple-value-bind (r rr)
+                  (residual-near-zero ax low-exponent)
+                (values m r rr))
+              (values m r rr)))))))
