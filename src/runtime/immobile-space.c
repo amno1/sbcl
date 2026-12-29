@@ -1225,6 +1225,9 @@ void prepare_immobile_space_for_final_gc()
 }
 
 uword_t* code_component_order;
+/* A zero-terminated vector of the symbols which startup uses, chosen by Lisp.
+ * Defragmentation places them together, in this order. */
+uword_t* startup_symbols;
 
 int compute_codeblob_offsets_nwords(int* pcount)
 {
@@ -1619,13 +1622,23 @@ static lispobj* get_load_address(lispobj* old)
 }
 
 #if DEFRAGMENT_FIXEDOBJ_SUBSPACE
-#define N_SYMBOL_KINDS 4
+#define N_SYMBOL_KINDS 5
+#define STARTUP_SYMBOL_KIND 4
 
-// Return an integer 0..3 telling which block of symbols to relocate 'sym' into.
-//  0=uninterned, 1=keyword, 2=special var, 3=other
+static bool startup_symbol_p(lispobj* obj)
+{
+    uword_t* s;
+    for (s = startup_symbols; s && *s; ++s)
+        if (native_pointer(*s) == obj) return 1;
+    return 0;
+}
+
+// Return an integer 0..4 telling which block of symbols to relocate 'sym' into.
+//  0=uninterned, 1=keyword, 2=special var, 3=other, 4=used at startup
 static int classify_symbol(lispobj* obj)
 {
     struct symbol* symbol = (struct symbol*)obj;
+    if (startup_symbol_p(obj)) return STARTUP_SYMBOL_KIND;
     if (symbol_package_id(symbol) == PACKAGE_ID_NONE) return 0;
     if (symbol_package_id(symbol) == PACKAGE_ID_KEYWORD) return 1;
     struct vector* symbol_name = VECTOR(decode_symbol_name(symbol->name));
@@ -1638,6 +1651,7 @@ static int classify_symbol(lispobj* obj)
 
 static int calc_n_fixedobj_pages(int n_objects, int words_per_object)
 {
+  if (!n_objects) return 0; // and there is no object size to divide by
   words_per_object = ALIGN_UP(words_per_object, 2);
   int objects_per_page = WORDS_PER_PAGE / words_per_object;
   return (n_objects + objects_per_page - 1) / objects_per_page;
@@ -1667,6 +1681,22 @@ static void place_fixedobj(lispobj* obj, int size_in_bytes,
       memcpy(tempspace_addr(new), obj, size_in_bytes);
       set_forwarding_pointer(obj, make_lispobj(new, LOWTAG_FOR_WIDETAG(widetag)));
       *alloc_ptr = new + size_in_bytes;
+}
+
+/// Place the startup symbols in the order given, before the walk over the
+/// pages, which then skips them as they have been forwarded.
+static void place_startup_symbols(char *alloc_ptrs[64],
+                                  char *symbol_alloc_ptr[])
+{
+    uword_t* s;
+    for (s = startup_symbols; s && *s; ++s) {
+        lispobj* obj = native_pointer(*s);
+        low_page_index_t page = find_fixedobj_page_index(obj);
+        if (page >= 0 && !forwarding_pointer_p(obj)
+            && widetag_of(obj) == SYMBOL_WIDETAG)
+            place_fixedobj(obj, fixedobj_page_obj_align(page),
+                           alloc_ptrs, symbol_alloc_ptr);
+    }
 }
 
 /// Like above, but specifically for layouts;
@@ -1870,6 +1900,7 @@ static void defrag_immobile_space(bool verbose)
     char* alloc_ptrs[64];
     memset(alloc_ptrs, 0, sizeof alloc_ptrs);
     alloc_ptrs[INSTANCE_WIDETAG/4] = layout_alloc_ptr;
+    place_startup_symbols(alloc_ptrs, symbol_alloc_ptrs);
 
     // Permute fixed-sized object pages and deposit forwarding pointers.
     for ( page_index = find_fixedobj_page_index(defrag_base) ;
@@ -1879,7 +1910,7 @@ static void defrag_immobile_space(bool verbose)
         lispobj* obj = fixedobj_page_address(page_index);
         lispobj* limit = compute_fixedobj_limit(obj, obj_spacing);
         do {
-            if (fixnump(*obj)) continue;
+            if (fixnump(*obj) || forwarding_pointer_p(obj)) continue;
             if (widetag_of(obj) == INSTANCE_WIDETAG) {
                 place_layout(obj, layout_size_class,
                              &layout_alloc_ptr, symbol_alloc_ptrs[0]);

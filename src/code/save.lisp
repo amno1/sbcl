@@ -173,7 +173,9 @@ The following &KEY arguments are defined:
     names whose code is placed first in the core, in the given order.
     Listing what a program runs when it starts puts that code on few
     pages, so it starts faster. SBCL's own startup functions are placed
-    after them. Names with no code to move are ignored.
+    after them. Names with no code to move are ignored. A symbol in the list
+    is also placed with the other symbols used at startup, so that those a
+    program reads or writes are on few pages too.
     The complete set of reachable objects is not affected per se. This
     argument is meaningless if neither enabling precondition holds.
 
@@ -284,7 +286,10 @@ sufficiently motivated to do lengthy fixes."
           ;; prior causes compilation to occur into immobile space.
           ;; Failing to see all immobile code would miss some relocs.
           ;; FIXME: this could work on non-x86, but it doesn't right now.
-          #+(and x86-64 immobile-code) (sb-vm::choose-code-component-order root-structures)
+          #+(and x86-64 immobile-code)
+          (progn
+            (sb-vm::choose-code-component-order root-structures)
+            (sb-vm::choose-symbol-order root-structures))
           ;; Must clear this cache if asm routines are movable.
           (setq sb-disassem::*assembler-routines-by-addr* nil
                 ;; and save some space by deleting the instruction decoding table
@@ -682,15 +687,32 @@ sufficiently motivated to do lengthy fixes."
         (when (immobile-space-obj-p code)
           code)))))
 
-;;; The symbols of *STARTUP-FUNCTION-NAMES* which exist here.
+;;; The symbols named by ENTRIES which exist here. Each entry is a package
+;;; name and names in it.
 #+immobile-code
-(defun startup-functions ()
-  (loop for (package-name . names) in *startup-function-names*
+(defun listed-symbols (entries)
+  (loop for (package-name . names) in entries
         for package = (find-package package-name)
         when package
           nconc (loop for name in names
                       for symbol = (find-symbol name package)
                       when symbol collect symbol)))
+
+;;; Choose which symbols lie together in the saved core, so that a program
+;;; touches fewer pages of symbols when it starts: those in ROOTS, then those
+;;; SBCL itself uses.
+#+immobile-code
+(defun choose-symbol-order (&optional roots)
+  (let* ((symbols (append (remove-if-not #'symbolp roots)
+                          (listed-symbols *startup-symbol-names*)))
+         (n (length symbols))
+         (array (make-alien unsigned (1+ n))))
+    (loop for symbol in symbols
+          for i from 0
+          do (setf (deref array i) (get-lisp-obj-address symbol)))
+    (setf (deref array n) 0) ; null-terminate the array
+    (setf (extern-alien "startup_symbols" unsigned)
+          (sap-int (alien-value-sap array)))))
 
 ;;; Choose the order of code in the saved core, which decides how many pages
 ;;; a program touches when it runs. The assembler routines come first, then
@@ -711,7 +733,7 @@ sufficiently motivated to do lengthy fixes."
       ;; Place functions called by assembler routines next.
       (dovector (f +static-fdefns+)
         (emplace (fun-code-header (symbol-function f))))
-      (dolist (root (append roots (startup-functions)))
+      (dolist (root (append roots (listed-symbols *startup-function-names*)))
         (let ((code (movable-code-of root)))
           (when code
             (emplace code))))
