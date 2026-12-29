@@ -291,8 +291,10 @@ os_flush_icache(os_vm_address_t __attribute__((unused)) address,
 // the executable must actually depend on libm. It would not require libm,
 // despite -lm in the link step, if there is no reference to a libm symbol
 // observable to the linker. Any one symbol suffices to resolve all of them.
+#ifndef LOAD_LIBM_ON_DEMAND /* then libm-lazy.c finds them */
 #include <math.h>
 const long libm_anchor = (long)acos;
+#endif
 
 #if defined LISP_FEATURE_SW_INT_AVOIDANCE || defined LISP_FEATURE_PARTIAL_SW_INT_AVOIDANCE
 extern void sigtrap_handler();

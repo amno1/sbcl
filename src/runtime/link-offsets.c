@@ -17,6 +17,7 @@
 #include "genesis/cons.h"
 #include "runtime.h"
 #include "link-offsets.h"
+#include "libm-lazy.h"
 
 #define MAX_OBJECTS 16
 /* The entries have to fit in the core header, which is one page. */
@@ -206,9 +207,15 @@ uint64_t *link_offsets_collect(struct vector *names, int *nwords)
     for (i = 0; i < total; i++) {
         lispobj item = names->data[2+2*i];
         lispobj name = listp(item) ? CONS(item)->car : item;
-        if (simple_base_string_p(name))
-            words[i] = encode_address((uintptr_t)dlsym(RTLD_DEFAULT,
-                                                       vector_sap(name)));
+        if (simple_base_string_p(name)) {
+            void* address = 0;
+#ifdef LOAD_LIBM_ON_DEMAND
+            /* The next start won't have loaded libm. */
+            address = libm_stub(vector_sap(name));
+#endif
+            if (!address) address = dlsym(RTLD_DEFAULT, vector_sap(name));
+            words[i] = encode_address((uintptr_t)address);
+        }
     }
     *nwords = nbytes / N_WORD_BYTES;
     return (uint64_t*)table;

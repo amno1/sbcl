@@ -490,18 +490,32 @@ arch_install_interrupt_handlers()
 #endif
 }
 
+#define LINKAGE_ENTRIES_PER_GROUP 16
+
+/* The word which holds the address of linkage table entry INDEX. */
+static uword_t* linkage_table_word(int index)
+{
+    unsigned int major_index = (unsigned int)index / LINKAGE_ENTRIES_PER_GROUP;
+    unsigned int minor_index = (unsigned int)index % LINKAGE_ENTRIES_PER_GROUP;
+    char* group_base = (major_index * LINKAGE_ENTRIES_PER_GROUP
+                        * ALIEN_LINKAGE_TABLE_ENTRY_SIZE)
+                       + (char*)ALIEN_LINKAGE_SPACE_START;
+    return (uword_t*)group_base + minor_index;
+}
+
+void arch_redirect_linkage_table_entry(int index, void* from, void* to)
+{
+    uword_t* word = linkage_table_word(index);
+    if (*word == (uword_t)from) *word = (uword_t)to;
+}
+
 void
 arch_write_linkage_table_entry(int index, void *target_addr, int datap)
 {
-    const unsigned int entries_per_group = 16;
-    unsigned int major_index = (unsigned int)index / entries_per_group;
-    unsigned int minor_index = (unsigned int)index % entries_per_group;
-    char* group_base = (major_index * entries_per_group * ALIEN_LINKAGE_TABLE_ENTRY_SIZE)
-                       + (char*)ALIEN_LINKAGE_SPACE_START;
-    char* data = group_base + minor_index*8;
-    *(uword_t*)data = (uword_t)target_addr;
-    int inst_offset = entries_per_group*N_WORD_BYTES + minor_index*8;
-    char *inst = inst_offset + group_base;
+    uword_t* data_word = linkage_table_word(index);
+    char* data = (char*)data_word;
+    *data_word = (uword_t)target_addr;
+    char *inst = data + LINKAGE_ENTRIES_PER_GROUP*N_WORD_BYTES;
     if (datap) {
         *(uword_t*)inst = (uword_t)0x0000000000841F0F; // 8-byte NOP
     } else {
