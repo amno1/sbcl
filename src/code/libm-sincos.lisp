@@ -154,3 +154,54 @@
     (+ (+ (+ c0 (* c1 x))
           (* x2 (+ c2 (* c3 x))))
        (* (* x2 x2) (+ c4 (* c5 x))))))
+
+;;;; Arguments under pi/2, which need no reduction
+
+(declaim (inline sin-quarter sin-direct cos-quarter cos-direct))
+
+(defun sin-quarter (x)
+  "Return sin of X, whose magnitude is from pi/4 to pi/2."
+  (declare (type double-float x))
+  (let* ((r (- +pi2-hi+ (abs x)))
+         (q (* r r))
+         (s (* 0.5d0 q))
+         (w (- s 1d0))
+         (p (* (poly6 q +c1+ +c2+ +c3+ +c4+ +c5+ +c6+) (* q q))))
+    (float-sign x (- (+ (fnma r +pi2-lo+ (- (+ 1d0 w) s)) p) w))))
+
+(defun sin-direct (x ax)
+  "Return sin of X, whose magnitude is under pi/2. AX is the bits of the
+magnitude."
+  (declare (type double-float x)
+           (type (unsigned-byte 63) ax))
+  (cond ((> ax +piby4-bits+) (sin-quarter x))
+        ((>= ax +small-bits+)
+         (let ((x2 (* x x)))
+           (fma (* x x2) (poly6 x2 +s1+ +s2+ +s3+ +s4+ +s5+ +s6+) x)))
+        ((> ax +smaller-bits+)
+         (fma (* (* (- x) x) x) +one-by-six+ x))
+        (t x)))
+
+(defun cos-quarter (x)
+  "Return cos of X, whose magnitude is from pi/4 to pi/2."
+  (declare (type double-float x))
+  (let* ((r (- +pi2-hi+ (abs x)))
+         (q (* r r))
+         (cube (* q r))
+         (p (poly5 q +s2+ +s3+ +s4+ +s5+ +s6+))
+         (w (fms q (fnma cube p (* 0.5d0 +pi2-lo+)) +pi2-lo+)))
+    (- r (fnma +s1+ cube w))))
+
+(defun cos-direct (x ax)
+  "Return cos of X, whose magnitude is under pi/2. AX is the bits of the
+magnitude."
+  (declare (type double-float x)
+           (type (unsigned-byte 63) ax))
+  (cond ((> ax +piby4-bits+) (cos-quarter x))
+        ((>= ax +small-bits+)
+         (let ((x2 (* x x)))
+           (fma x2
+                (fma x2 (poly6 x2 +c1+ +c2+ +c3+ +c4+ +c5+ +c6+) -0.5d0)
+                1d0)))
+        ((>= ax +smaller-bits+) (fma (* -0.5d0 x) x 1d0))
+        (t 1d0)))
