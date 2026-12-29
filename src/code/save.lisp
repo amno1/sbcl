@@ -703,7 +703,7 @@ sufficiently motivated to do lengthy fixes."
 #+immobile-code
 (defun listed-symbols (entries)
   (loop for (package-name . names) in entries
-        for package = (find-package package-name)
+        for package = (find-package (string-upcase package-name))
         when package
           nconc (loop for name in names
                       for symbol = (find-symbol name package)
