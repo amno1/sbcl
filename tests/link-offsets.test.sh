@@ -19,6 +19,9 @@ set -e
 # Save a core with two functions from libc, and with the code which makes
 # altered copies of it.
 run_sbcl <<EOF
+  ;; Interpreted alien routines are only linked when first called, and
+  ;; ALTER needs both of these in the linkage table.
+  (setf sb-ext:*evaluator-mode* :compile)
   (define-alien-routine "toupper" int (c int))
   (define-alien-routine "tolower" int (c int))
 
