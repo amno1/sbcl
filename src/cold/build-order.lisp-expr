@@ -732,6 +732,9 @@
   #+win32 "src/code/warm-mswin"
   "src/code/traceroot"
 
+  ;; sin and cos in Lisp in place of libm's
+  #+sb-lisp-libm "src/code/libm-fma"
+
   "src/code/query"
   "src/code/timer"
   "src/code/repack-xref"

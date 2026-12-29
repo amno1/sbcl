@@ -293,6 +293,12 @@
   forms, as opposed to the traditional SBCL evaluator, which called
   COMPILE for everything complicated. See SB-MANUAL:@INTERPRETER.")
 
+ (:sb-lisp-libm nil
+  :public t
+  :documentation
+  "Compute SIN and COS in Lisp instead of calling libm. Only for x86-64,
+  and the CPU must have FMA.")
+
  (:sb-fasteval nil
   :public t
   :documentation
