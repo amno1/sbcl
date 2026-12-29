@@ -1065,6 +1065,9 @@
                         (elt initfun 0) (elt initfun 1) (elt initfun 2) (elt initfun 3)
                         end-core-entry-type-code 2))
       (setf (%vector-raw-bits core-header (incf offset)) word))
+    ;; The new header leaves out some entries, so it can be shorter than the
+    ;; old one. PARSE-CORE-HEADER wants zeros after the end entry.
+    (fill core-header 0 :start (ash (1+ offset) word-shift))
     (write-sequence core-header output)
     #+linkage-space
     (binding* ((linkage-info (core-header-linkage-space-info parsed-header))
