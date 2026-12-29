@@ -240,3 +240,31 @@ the magnitude."
         (multiple-value-bind (r rr) (reduce-further rh dn)
           (values m r rr))
         (values m r (- (- rh r) tail)))))
+
+;;;; Reduction modulo pi/32 of arguments from 2^18, after Payne and Hanek
+
+(declaim (inline two-by-pi-word two-by-pi-product))
+
+(defun two-by-pi-word (start)
+  "Return the eight bytes of 2/pi from START as one integer, the byte at START
+lowest."
+  (declare (type (integer 0 150) start))
+  (let ((bytes **two-by-pi**))
+    (sb-sys:with-pinned-objects (bytes)
+      (sb-sys:sap-ref-64 (sb-sys:vector-sap bytes) start))))
+
+(defun two-by-pi-product (ax)
+  "Return three words, the highest first, of the mantissa of the double with
+the bits AX times the part of 2/pi which matters for its exponent."
+  (declare (type (unsigned-byte 63) ax))
+  (let ((mantissa (logior (ldb (byte 52 0) ax) (ash 1 52)))
+        (start (max 0 (- 134 (ash (- (ash ax -52) 1023) -3)))))
+    (declare (type (integer 0 134) start))
+    (sb-int:binding*
+        (((high0 low0) (sb-bignum:%multiply-and-add
+                        mantissa (two-by-pi-word start) 0))
+         ((high1 low1) (sb-bignum:%multiply-and-add
+                        mantissa (two-by-pi-word (+ start 8)) high0))
+         ((nil low2) (sb-bignum:%multiply-and-add
+                      mantissa (two-by-pi-word (+ start 16)) high1)))
+      (values low2 low1 low0))))
