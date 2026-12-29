@@ -531,8 +531,9 @@ void sb_nanosleep_double(double seconds) {
     /* Some (which?) platforms, apparently, can't sleep more than 100
        million seconds */
     for (; seconds > 0; seconds -= 100000000.0) {
-        long sec = truncl(seconds);
-        long nsec = truncl((seconds - (double) sec) * 1e9);
+        /* Converting truncates, and calling truncl would need libm. */
+        long sec = seconds;
+        long nsec = (seconds - (double) sec) * 1e9;
         sb_nanosleep(sec, nsec);
 
     }
