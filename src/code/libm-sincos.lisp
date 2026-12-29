@@ -87,3 +87,70 @@
 (defconstant +inf-bits+ #x7ff0000000000000)
 (defconstant +near-zero-bits+ #x3ce0000000000000) ; 2^-49
 (defconstant +escalate+ 25)
+
+;;;; Small operations
+
+(declaim (inline fma fnma fms))
+
+(defun fma (a b c)
+  "Return A times B plus C, rounded once."
+  (declare (type double-float a)
+           (type double-float b)
+           (type double-float c))
+  (%fmadd a b c))
+
+(defun fnma (a b c)
+  "Return C minus A times B, rounded once."
+  (declare (type double-float a)
+           (type double-float b)
+           (type double-float c))
+  (%fnmadd a b c))
+
+(defun fms (a b c)
+  "Return A times B minus C, rounded once."
+  (declare (type double-float a)
+           (type double-float b)
+           (type double-float c))
+  (%fmsub a b c))
+
+(declaim (inline abs-bits u64 u64-double))
+
+(defun abs-bits (x)
+  "Return the bits of the double X without its sign."
+  (declare (type double-float x))
+  (logand (sb-kernel:double-float-bits x) #x7fffffffffffffff))
+
+(defun u64 (n)
+  "Return the low 64 bits of the integer N."
+  (ldb (byte 64 0) n))
+
+(defun u64-double (bits)
+  "Return the double whose 64 bits are BITS."
+  (declare (type (unsigned-byte 64) bits))
+  (sb-kernel:%make-double-float (sb-c::mask-signed-field 64 bits)))
+
+;;;; Polynomials, with the coefficient of the lowest power first
+
+(declaim (inline poly3 poly5 poly6))
+
+(defun poly3 (x c0 c1 c2)
+  "Return the polynomial in X with the three coefficients C0 to C2."
+  (declare (type double-float x c0 c1 c2))
+  (+ (+ c0 (* c1 x))
+     (* (* x x) c2)))
+
+(defun poly5 (x c0 c1 c2 c3 c4)
+  "Return the polynomial in X with the five coefficients C0 to C4."
+  (declare (type double-float x c0 c1 c2 c3 c4))
+  (let ((x2 (* x x)))
+    (+ (+ (+ c0 (* c1 x))
+          (* x2 (+ c2 (* c3 x))))
+       (* (* x2 x2) c4))))
+
+(defun poly6 (x c0 c1 c2 c3 c4 c5)
+  "Return the polynomial in X with the six coefficients C0 to C5."
+  (declare (type double-float x c0 c1 c2 c3 c4 c5))
+  (let ((x2 (* x x)))
+    (+ (+ (+ c0 (* c1 x))
+          (* x2 (+ c2 (* c3 x))))
+       (* (* x2 x2) (+ c4 (* c5 x))))))
