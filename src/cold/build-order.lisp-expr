@@ -734,6 +734,7 @@
 
   ;; sin and cos in Lisp in place of libm's
   #+sb-lisp-libm "src/code/libm-fma"
+  #+sb-lisp-libm "src/code/libm-tables"
 
   "src/code/query"
   "src/code/timer"
