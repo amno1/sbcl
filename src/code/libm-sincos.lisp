@@ -205,3 +205,38 @@ magnitude."
                 1d0)))
         ((>= ax +smaller-bits+) (fma (* -0.5d0 x) x 1d0))
         (t 1d0)))
+
+;;;; Reduction modulo pi/32 of arguments under 2^18
+
+;;; The reductions return M, R and RR: the argument is M*pi/32 + R + RR, plus
+;;; a multiple of 2 pi, where M is from 0 to 63 and RR is what R lacks.
+
+(declaim (inline reduce-further reduce-medium))
+
+(defun reduce-further (rh dn)
+  "Return R and RR, using more bits of pi/32. RH is what is left after the
+first part of DN times pi/32 has been taken away."
+  (declare (type double-float rh)
+           (type double-float dn))
+  (let* ((part (* dn +pi32-2+))
+         (high (- rh part))
+         (tail (fms dn +pi32-2tail+ (- (- rh high) part)))
+         (r (- high tail)))
+    (values r (- (- high r) tail))))
+
+(defun reduce-medium (x ax)
+  "Return M, R and RR for X, whose magnitude is under 2^18. AX is the bits of
+the magnitude."
+  (declare (type double-float x)
+           (type (unsigned-byte 63) ax))
+  (let* ((shifted (fma x +inv-piby32+ +shift+))
+         (m (ldb (byte 6 0) (sb-kernel:double-float-low-bits shifted)))
+         (dn (- shifted +shift+))
+         (rh (fnma dn +pi32-1+ x))
+         (tail (* dn +pi32-1tail+))
+         (r (- rh tail)))
+    ;; A big drop in the exponent means that bits have cancelled.
+    (if (> (- (ash ax -52) (ash (abs-bits r) -52)) +escalate+)
+        (multiple-value-bind (r rr) (reduce-further rh dn)
+          (values m r rr))
+        (values m r (- (- rh r) tail)))))
