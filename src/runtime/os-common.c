@@ -30,6 +30,7 @@
 #include "code.h"
 #include "search.h"
 #include "link-offsets.h"
+#include "libm-lazy.h"
 #if defined(LISP_FEATURE_OS_PROVIDES_DLOPEN) && !defined(LISP_FEATURE_WIN32)
 # include <dlfcn.h>
 #endif
@@ -210,6 +211,9 @@ void *
 os_dlsym_default(char *name)
 {
     void *frob = dlsym(RTLD_DEFAULT, name);
+#ifdef LOAD_LIBM_ON_DEMAND
+    if (!frob) frob = libm_address(name);
+#endif
     return frob;
 }
 #endif
@@ -225,6 +229,10 @@ extern lispobj* get_alien_linkage_table_initializer();
 static void* linkage_address(int index, char* name)
 {
     void* address = link_offsets_address(index);
+#ifdef LOAD_LIBM_ON_DEMAND
+    /* Don't search every library for what isn't going to be found. */
+    if (!address) address = libm_stub(name);
+#endif
     return address ? address : os_dlsym_default(name);
 }
 

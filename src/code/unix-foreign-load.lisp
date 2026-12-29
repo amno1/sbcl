@@ -30,6 +30,10 @@
 (defun dlopen-or-lose (&optional (obj nil objp))
   (when objp
     (dlclose-or-lose obj))
+  ;; A shared object may use libm without saying that it needs it.
+  #+(and linux x86-64 (not android))
+  (when objp
+    (alien-funcall (extern-alien "libm_load" (function void))))
   (dlerror) ; clear errors
   (let* ((namestring (and objp (shared-object-namestring obj)))
          (sap (dlopen namestring (logior rtld-global rtld-now))))
@@ -88,6 +92,15 @@
                    (sym handle))))))
       (unless *runtime-dlhandle*
         (bug "Cannot resolve foreign symbol: lost *runtime-dlhandle*"))
-      (sym *runtime-dlhandle*))))
+      (sym *runtime-dlhandle*)
+      ;; The runtime doesn't link libm, so this loads it if need be.
+      #+(and linux x86-64 (not android))
+      (let ((address (sap-int (alien-funcall
+                               (extern-alien "libm_address"
+                                             (function system-area-pointer
+                                                       c-string))
+                               extern))))
+        (unless (zerop address)
+          address)))))
 
 

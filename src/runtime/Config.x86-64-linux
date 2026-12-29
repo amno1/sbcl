@@ -11,7 +11,12 @@
 
 ASSEM_SRC = x86-64-assem.S
 ARCH_SRC = x86-64-arch.c
-OS_SRC = linux-os.c linux-mman.c x86-64-linux-os.c link-offsets.c
+OS_SRC = linux-os.c linux-mman.c x86-64-linux-os.c link-offsets.c libm-lazy.c
+
+# libm isn't linked, because that would make every process slower to start.
+# libm-lazy.c loads it when it is first needed.
+CFLAGS += -DLOAD_LIBM_ON_DEMAND
+LINKFLAGS += -Wl,--as-needed
 
 # The "--Wl,--export-dynamic" flags are here to help people
 # experimenting with callbacks from C to SBCL, by allowing linkage to
