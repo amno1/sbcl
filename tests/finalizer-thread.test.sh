@@ -15,6 +15,10 @@
 
 . ./subr.sh
 
+# Without threads there is no finalizer thread, and the variable that turns it
+# off is removed from the core because nothing uses it.
+skip_file_on "(not :sb-thread)"
+
 use_test_subdirectory
 
 tmpcore="finalizer-thread-test.core"
