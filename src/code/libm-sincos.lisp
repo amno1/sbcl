@@ -435,3 +435,57 @@ more."
          (tail (fnma r (aref **sincos** (+ i 3)) (aref **sincos** (+ i 1))))
          (cor (fma rr (fnma r tc (- ts)) (fnma r ts (- tc big)))))
     (+ big (fma r2 poly (+ tail cor)))))
+
+;;;; Arguments from pi/2 on, which are reduced out of line
+
+(declaim (inline sin-reduced cos-reduced))
+
+(defun sin-reduced (x)
+  "Return the sine of X, whose magnitude is pi/2 or more."
+  (declare (type double-float x))
+  (let ((ax (abs-bits x)))
+    (cond ((>= ax +inf-bits+) (- x x))
+          ((< ax +huge-bits+)
+           (multiple-value-bind (m r rr) (reduce-medium x ax)
+             (sin-compose m r rr)))
+          (t
+           (multiple-value-bind (m r rr) (reduce-huge ax)
+             ;; sin is odd, and the reduction was of the magnitude.
+             (if (minusp (sb-kernel:double-float-high-bits x))
+                 (sin-compose (ldb (byte 6 0) (- 64 m)) (- r) (- rr))
+                 (sin-compose m r rr)))))))
+
+(defun cos-reduced (x)
+  "Return the cosine of X, whose magnitude is pi/2 or more."
+  (declare (type double-float x))
+  (let ((ax (abs-bits x)))
+    (cond ((>= ax +inf-bits+) (- x x))
+          ((< ax +huge-bits+)
+           (multiple-value-bind (m r rr) (reduce-medium (abs x) ax)
+             (cos-compose m r rr)))
+          (t
+           (multiple-value-bind (m r rr) (reduce-huge ax)
+             (cos-compose m r rr))))))
+
+(defmacro def-out-of-line (name halves reduced)
+  `(progn
+     (defun ,halves (high low)
+       "Return the two halves of the bits of the result for the double whose
+bits have the halves HIGH and LOW."
+       (declare (type (signed-byte 32) high)
+                (type (unsigned-byte 32) low))
+       (let ((result (,reduced (sb-kernel:make-double-float high low))))
+         (values (sb-kernel:double-float-high-bits result)
+                 (sb-kernel:double-float-low-bits result))))
+     (declaim (inline ,name))
+     (defun ,name (x)
+       "Return the result for X, whose magnitude is pi/2 or more, without
+boxing it."
+       (declare (type double-float x))
+       (multiple-value-bind (high low)
+           (,halves (sb-kernel:double-float-high-bits x)
+                    (sb-kernel:double-float-low-bits x))
+         (sb-kernel:make-double-float high low)))))
+
+(def-out-of-line sin-call sin-halves sin-reduced)
+(def-out-of-line cos-call cos-halves cos-reduced)
