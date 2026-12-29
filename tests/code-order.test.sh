@@ -1,5 +1,5 @@
 #!/bin/sh
-# save-lisp-and-die places the code of :ROOT-STRUCTURES first.
+# save-lisp-and-die places the code and symbols of :ROOT-STRUCTURES first.
 
 . ./subr.sh
 
@@ -20,7 +20,8 @@ set -e
 run_sbcl <<EOF
   (save-lisp-and-die "$core"
                      :root-structures (list 'no-such-function "not a name"
-                                            'apropos #'describe))
+                                            'apropos #'describe
+                                            '*print-circle*))
 EOF
 
 run_sbcl_with_core "$core" --no-sysinit --no-userinit <<EOF
@@ -36,6 +37,12 @@ run_sbcl_with_core "$core" --no-sysinit --no-userinit <<EOF
   ;; The code of all of SBCL is over 10 MB, and only the assembler routines
   ;; and what they call come before the listed functions.
   (assert (< (code-offset 'apropos) (code-offset 'describe) (* 128 1024)))
+  ;; The listed symbols and those SBCL uses to start lie together.
+  (defun distance (a b)
+    (abs (- (sb-kernel:get-lisp-obj-address a)
+            (sb-kernel:get-lisp-obj-address b))))
+  (assert (< (distance 'apropos '*print-circle*) 4096))
+  (assert (< (distance 'apropos 'sb-ext:*posix-argv*) (* 32 1024)))
   (exit)
 EOF
 
