@@ -268,3 +268,83 @@ the bits AX times the part of 2/pi which matters for its exponent."
          ((nil low2) (sb-bignum:%multiply-and-add
                       mantissa (two-by-pi-word (+ start 16)) high1)))
       (values low2 low1 low0))))
+
+;;; The rest of the huge reduction is for arguments so close to a multiple of
+;;; pi/32 that one word of the product doesn't hold enough bits.
+
+(declaim (inline align-words top-bit low-part times-piby32))
+
+(defun top-bit (word)
+  "Return the position of the highest set bit of WORD, or 0 if none is set."
+  (declare (type (unsigned-byte 64) word))
+  (max 0 (1- (integer-length word))))
+
+(defun align-words (w0 w1 w2 shift)
+  "Return the two highest words of W0, W1 and W2 shifted right by SHIFT bits,
+or left if SHIFT is negative."
+  (declare (type (unsigned-byte 64) w0 w1 w2)
+           (type (integer -52 11) shift))
+  (cond ((plusp shift)
+         (values (ash w0 (- shift))
+                 (logior (ash w1 (- shift)) (u64 (ash w0 (- 64 shift))))))
+        ((minusp shift)
+         (values (logior (u64 (ash w0 (- shift))) (ash w1 (- -64 shift)))
+                 (logior (u64 (ash w1 (- shift))) (ash w2 (- -64 shift)))))
+        (t (values w0 w1))))
+
+(defun low-part (word exponent sign)
+  "Return the double which holds the bits of WORD below the high part, which
+has the biased EXPONENT. SIGN is the sign bit of both."
+  (declare (type (unsigned-byte 64) word)
+           (type (integer 0 2047) exponent)
+           (type (unsigned-byte 64) sign))
+  (let* ((count (- 64 (top-bit word)))
+         (rest (if (< count 64) (u64 (ash word count)) 0)))
+    (u64-double (logior (ash (ldb (byte 11 0) (- exponent count 52)) 52)
+                        (ash rest -12)
+                        sign))))
+
+(defun times-piby32 (high low)
+  "Return HIGH plus LOW times pi/32, as a double and what it lacks."
+  (declare (type double-float high)
+           (type double-float low))
+  (let* ((head (sb-kernel:%make-double-float
+                (logand (sb-kernel:double-float-bits high) -134217728)))
+         (c (* +lead+ high))
+         (cc (+ (+ (+ (- (* +part1+ head) c)
+                      (* +part1+ (- high head)))
+                   (* +part2+ high))
+                (* +lead+ low)))
+         (r (+ c cc)))
+    (values r (+ (- c r) cc))))
+
+;; The C keeps this out of line. It is inline here because the values of a full
+;; call are boxed, and then so are the ones they join on the usual path.
+(declaim (inline residual-near-zero))
+
+(defun residual-near-zero (ax low-exponent)
+  "Return R and RR for the argument with the bits AX, keeping every bit of the
+fraction. LOW-EXPONENT is the low three bits of the argument's exponent."
+  (declare (type (unsigned-byte 63) ax)
+           (type (integer 0 7) low-exponent))
+  (multiple-value-bind (w0 w1 w2) (two-by-pi-product ax)
+    (let* ((shift (- 50 low-exponent))
+           (flip (if (logbitp (1- shift) w0) (u64 -1) 0))
+           (sign (logand flip (ash 1 63)))
+           (exponent (- low-exponent 50)))
+      (setf w0 (logand (logxor w0 flip) (1- (ash 1 shift)))
+            w1 (logxor w1 flip)
+            w2 (logxor w2 flip))
+      (when (zerop w0)
+        (setf w0 w1
+              w1 w2
+              w2 0)
+        (decf exponent 64))
+      (incf exponent (top-bit w0))
+      (multiple-value-bind (high low)
+          (align-words w0 w1 w2 (- (top-bit w0) 52))
+        (times-piby32
+         (u64-double (logior (ash (+ exponent 1023) 52)
+                             (logandc2 high (ash 1 52))
+                             sign))
+         (low-part low (+ exponent 1023) sign))))))
