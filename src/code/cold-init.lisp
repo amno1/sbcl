@@ -478,7 +478,8 @@ process to continue normally."
   ;; re-disable ldb again.
   (when (eq *invoke-debugger-hook* 'sb-debug::debugger-disabled-hook)
     (sb-debug::disable-debugger))
-  (sb-vm::setup-cpu-specific-routines)
+  (unless sb-vm::*native-cpu* ; the saved core has them installed
+    (sb-vm::setup-cpu-specific-routines))
   (call-hooks "initialization" *init-hooks*)
   #+sb-thread (when *start-finalizer-thread* (finalizer-thread-start)))
 

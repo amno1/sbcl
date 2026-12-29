@@ -187,6 +187,9 @@
            (setf (%symbol-function ',name) fun))))))
 
 (define-load-time-global *previous-cpu-routines* nil)
+;;; True if the core is saved with :NATIVE-CPU. It then keeps the routines
+;;; chosen for the CPU it was saved on, and startup doesn't choose them again.
+(define-load-time-global *native-cpu* nil)
 
 (eval-when (:compile-toplevel)
 (sb-xc:defmacro setup-cpu-specific-routines ()

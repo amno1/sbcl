@@ -106,6 +106,7 @@
                                          (root-structures ())
                                          (environment-name "auxiliary")
                                          (compression nil)
+                                         (native-cpu nil)
                                          #+win32
                                          (application-type :console))
   #.(format nil
@@ -178,6 +179,14 @@ The following &KEY arguments are defined:
     program reads or writes are on few pages too.
     The complete set of reachable objects is not affected per se. This
     argument is meaningless if neither enabling precondition holds.
+
+- :NATIVE-CPU
+
+    If true, the saved core keeps the routines which were chosen for the CPU
+    of this process, such as its SIMD and bignum ones, as GCC's -march=native
+    does. It starts a little faster, because they are not chosen again, but it
+    may not run on a CPU which lacks what this one has. If false (the
+    default), the core chooses them for the CPU it runs on.
 
 - :ENVIRONMENT-NAME
 
@@ -279,6 +288,7 @@ sufficiently motivated to do lengthy fixes."
                           (native-namestring *runtime-pathname*)
                           *runtime-string*)))
             (startfun (start-lisp toplevel callable-exports)))
+        (setf sb-vm::*native-cpu* (and native-cpu t))
         (deinit)
         #+generational
         (progn
@@ -425,7 +435,8 @@ sufficiently motivated to do lengthy fixes."
   (finalizers-deinit)
   ;; Try to shrink the pathname cache. It might be largely nulls
   (rebuild-pathname-cache)
-  (sb-vm::restore-cpu-specific-routines)
+  (unless sb-vm::*native-cpu*
+    (sb-vm::restore-cpu-specific-routines))
   (setf *saved-package-vector* *id->package*)
   ;; Do this last, to have some hope of printing if we need to.
   (stream-deinit)
