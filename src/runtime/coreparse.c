@@ -1472,13 +1472,15 @@ void record_tls_symbols()
     sword_t nbytes = ALIGN_UP(2 + n, 2) * N_WORD_BYTES;
     struct vector* v = gc_general_alloc(mixed_region, nbytes, PAGE_TYPE_MIXED);
     ensure_region_closed(mixed_region, PAGE_TYPE_MIXED);
-    // zero_all_free_ranges() has already run, so zero-fill the vector and
-    // the rest of its last page.
-    memset(v, 0, ALIGN_UP((uword_t)v + nbytes, BACKEND_PAGE_BYTES) - (uword_t)v);
+    memset(v, 0, nbytes);
     v->header = SIMPLE_VECTOR_WIDETAG;
     v->length_ = make_fixnum(n);
     find_tls_symbols(tls_map_starting_offset, v->data);
     SYMBOL(TLS_SYMBOL_MAP)->value = make_lispobj(v, OTHER_POINTER_LOWTAG);
+    // gc_and_save() has already cleared the free space, but the page which the
+    // vector is on may have been free then, so clear it again.
+    extern void zero_all_free_ranges(void);
+    zero_all_free_ranges();
 }
 #endif
 
