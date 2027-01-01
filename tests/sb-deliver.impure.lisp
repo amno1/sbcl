@@ -137,6 +137,19 @@
         (assert (not (debug-info-p program)))
         (assert (search ":FOUND" (output program "name")))))))
 
+;;; Deliver NAME, compare it with the whole program, and return what DELIVER
+;;; printed.
+(defun delivery-report (name)
+  (with-output-to-string (*standard-output*)
+    (with-program (program name :test '(())))))
+
+;;; A program that only prints macro forms needs no expanders, one that expands
+;;; them does. The effective method of its own method combination can.
+(with-test (:name (:deliver :macro-expanders))
+  (assert (not (search ":MACROS" (delivery-report "macros"))))
+  (assert (search ":MACROS" (delivery-report "expand")))
+  (assert (search ":MACROS" (delivery-report "combination"))))
+
 (with-test (:name (:deliver :compression))
   #+sb-core-compression
   (flet ((size (file)
