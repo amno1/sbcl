@@ -421,5 +421,5 @@
       `(dpb 0 (byte 20 2) ,tagged-nil)
       0))
 
-(push '("SB-VM" +c-callable-fdefns+ +common-static-symbols+)
+(push '("SB-VM" +common-static-symbols+)
       *!removable-symbols*)

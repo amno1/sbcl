@@ -3189,6 +3189,9 @@ structure representations")
            "SLOT-NAME" "SLOT-OFFSET"
            "SLOT-SPECIAL"
            "+STATIC-FDEFNS+" "STATIC-FUN-OFFSET"
+           ;; for sb-deliver
+           "+C-CALLABLE-FDEFNS+"
+           #+linkage-space "SYMBOL-LINKAGE-INDEX-POS"
            "%SPACE-BOUNDS"
            "STABLE-HASH-REQUIRED-FLAG"
            "HASH-SLOT-PRESENT-FLAG"
