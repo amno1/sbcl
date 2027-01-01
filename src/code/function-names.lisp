@@ -79,7 +79,9 @@ use as a BLOCK name in the function in question."
       #-sb-xc-host (loop for x in L sum (ash 1 (package-id x)))
       #+sb-xc-host L))
 
-;;; Return T if we can skip storing the linkage index for NAME in code that uses it
+;;; Return T if code that was linked without recording the linkage index of
+;;; NAME can call it. The loader and genesis record all of them now, so that
+;;; a tree shaker can see every call.
 (defun permanent-fname-p (name)
   (declare (notinline info))
   (let* ((stem (cond ((symbolp name) name)

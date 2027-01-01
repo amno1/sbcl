@@ -3046,8 +3046,7 @@ Legal values for OFFSET are -4, -8, -12, ..."
              #+linkage-space
              (:linkage-cell
               (let ((i (ensure-linkage-index name)))
-                (unless (permanent-fname-p (warm-fun-name name))
-                  (pushnew i callees))
+                (pushnew i callees)
                 i))
              (:assembly-routine (lookup-assembler-reference name))
              (:foreign (alien-linkage-table-note-symbol string nil))
