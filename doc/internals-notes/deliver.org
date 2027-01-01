@@ -3,8 +3,8 @@
 #+OPTIONS: toc:nil num:nil author:nil date:nil timestamp:nil creator:nil html-postamble:nil
 #+OPTIONS: html-style:nil html-scripts:nil tex:nil ^:nil -:nil e:nil ':nil
 
-*Status: a prototype* in =contrib/sb-deliver=, for arm64. The numbers were
-measured on arm64 Linux.
+*Status: a prototype* in =contrib/sb-deliver=, for arm64 and x86-64. The numbers
+were measured on arm64 Linux.
 
 * Summary
 
@@ -257,8 +257,7 @@ delivered program. Otherwise they would make every loaded library look reachable
 - Programs that load definitions at run time, such as plugins, work only with
   =:compiler= (29 MB). What the plugins call in the program has to be in =keep=,
   unless =:names= is there.
-- x86-64: the shaker doesn't run there yet. With immobile code, calls are linked
-  statically, so replacing a function takes more than on arm64. This should be
-  solved before =deliver= is offered to anyone.
+- x86-64: tested on Linux only. Calls that are linked directly, as in a core
+  that is shrinkwrapped, are not handled.
 - Not tried yet: macOS and Windows.
 - It doesn't make installers, icons or signed programs.

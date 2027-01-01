@@ -71,6 +71,11 @@ program that is built without it.
 After (MARK-PROGRAM objects parts-to-leave-out), (WHY object) prints how an
 object is reached. That is the way to find out why something is still there.
 
-This works on arm64 without immobile space. On x86-64 prune.lisp doesn't compile
-(CAS-SYMBOL-FDEFN), and where calls are linked statically, as with immobile code,
-replacing a function takes more.
+This works on x86-64, tested on Linux only, and on arm64 without immobile space.
+
+Where there is a linkage table, as on x86-64, calls of a name go through its cell
+in the table, and the calls that a function makes are in the fixups of its code,
+not in its constants. A symbol keeps alive what is in its cell, so the cells of
+pruned functions are taken from their symbols right before the final collection.
+Calls that are linked directly, as in a core that is shrinkwrapped, are not
+handled.

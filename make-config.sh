@@ -586,7 +586,8 @@ case "$sbcl_os" in
 esac
 # The others need changes to how sb-deliver replaces a function.
 case "$sbcl_arch" in
-    arm64) ;; *) SBCL_CONTRIB_BLOCKLIST="$SBCL_CONTRIB_BLOCKLIST sb-deliver" ;;
+    arm64|x86-64) ;;
+    *) SBCL_CONTRIB_BLOCKLIST="$SBCL_CONTRIB_BLOCKLIST sb-deliver" ;;
 esac
 
 echo //setting up OS-dependent information

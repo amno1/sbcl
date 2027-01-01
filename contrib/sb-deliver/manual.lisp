@@ -7,8 +7,8 @@
   takes 9 MB if some conveniences are left out as well, and 2 to 5 MB
   if it is compressed.
 
-  This module is experimental. It works on arm64 only, without the
-  `:IMMOBILE-SPACE` feature.
+  This module is experimental. It works on x86-64, and on arm64 without
+  the `:IMMOBILE-SPACE` feature.
 
   The program is an ASDF system that says which function to start with:
 

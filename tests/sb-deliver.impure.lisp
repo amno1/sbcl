@@ -1,7 +1,8 @@
 ;;;; Tests of SB-DELIVER: a program has to do the same before and after the
 ;;;; parts of the system that it doesn't need are left out.
 
-#-(and arm64 (not immobile-space)) (invoke-restart 'run-tests::skip-file)
+#-(or x86-64 (and arm64 (not immobile-space)))
+(invoke-restart 'run-tests::skip-file)
 
 ;;; For edge.lisp. Once ASDF is loaded, it would look for their .asd files.
 (require :sb-bsd-sockets)
