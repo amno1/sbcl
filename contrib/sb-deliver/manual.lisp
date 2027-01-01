@@ -63,6 +63,12 @@
     functions and methods that the program was loaded with work without
     it.
 
+  - `:MACROS`, for MACROEXPAND, MACRO-FUNCTION, CONSTANTP,
+    GET-SETF-EXPANSION, EVAL or a method combination of the program's
+    own. A macro body that calls them doesn't count. Without it,
+    MACRO-FUNCTION still says which names are macros and forms are
+    printed as before, but the expanders can't be called.
+
   These are kept unless they are in the :DROP argument of
   SB-DELIVER:DELIVER:
 
@@ -83,13 +89,14 @@
         :EVALUATOR        BORDEAUX-THREADS::BINDING-DEFAULT-SPECIALS calls EVAL
         :NAMES            goes with :EVALUATOR
         :CLASS-DEFINITION goes with :EVALUATOR
+        :MACROS           goes with :EVALUATOR
       Can be dropped:
         :DEBUG-INFO 4.3 MB, :EXTERNAL-FORMATS 2.7 MB, :CHARACTER-NAMES 1.3 MB
 
   A call doesn't mean that the program ever gets there. The function in
   this example evaluates the special bindings that are passed for a new
   thread. If the program passes none, it works with
-  `:DROP '(:EVALUATOR :NAMES :CLASS-DEFINITION)`.")
+  `:DROP '(:EVALUATOR :NAMES :CLASS-DEFINITION :MACROS)`.")
 
 (defsection @sb-deliver-programs (:title "Delivered Programs")
   "A delivered program differs from the same code in SBCL as follows:

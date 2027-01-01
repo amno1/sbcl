@@ -58,6 +58,7 @@ return its name. @code{system} is the name of an ASDF system or a list of compil
 @item @code{keep}, @code{drop}: lists of parts to keep or to leave out. @code{:compiler}, @code{:evaluator},
   @code{:names} (functions, variables and classes that are only found by name) and
   @code{:class-definition} (making and changing classes, generic functions and methods)
+  and @code{:macros} (expanding macros at run time)
   are kept if the program calls something that needs them. @code{:debug-info},
   @code{:external-formats} and @code{:character-names} are kept unless they are in @code{drop}. @code{keep} can
   also have symbols, and names of packages as strings.
@@ -97,6 +98,12 @@ calls a function that needs them:
   function, and for @code{add-method} or @code{eval}. The classes, generic
   functions and methods that the program was loaded with work without
   it.
+
+@item @code{:macros}, for @code{macroexpand}, @code{macro-function}, @code{constantp},
+  @code{get-setf-expansion}, @code{eval} or a method combination of the program's
+  own. A macro body that calls them doesn't count. Without it,
+  @code{macro-function} still says which names are macros and forms are
+  printed as before, but the expanders can't be called.
 @end itemize
 
 These are kept unless they are in the @code{:drop} argument of
@@ -122,6 +129,7 @@ Kept:
   :EVALUATOR        BORDEAUX-THREADS::BINDING-DEFAULT-SPECIALS calls EVAL
   :NAMES            goes with :EVALUATOR
   :CLASS-DEFINITION goes with :EVALUATOR
+  :MACROS           goes with :EVALUATOR
 Can be dropped:
   :DEBUG-INFO 4.3 MB, :EXTERNAL-FORMATS 2.7 MB, :CHARACTER-NAMES 1.3 MB
 @end example
@@ -129,7 +137,7 @@ Can be dropped:
 A call doesn't mean that the program ever gets there. The function in
 this example evaluates the special bindings that are passed for a new
 thread. If the program passes none, it works with
-@code{:drop '(:evaluator :names :class-definition)}.
+@code{:drop '(:evaluator :names :class-definition :macros)}.
 
 @node sb deliver programs
 @subsection Delivered Programs

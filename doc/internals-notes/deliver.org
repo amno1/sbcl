@@ -45,6 +45,7 @@ unless the author drops them.
 | =:evaluator=        | =eval=, =load=                                               | 1 to 3 MB    |
 | =:names=            | =intern=, =find-symbol=, =read=, =do-symbols=, =eval=        | 0 to 9 MB    |
 | =:class-definition= | =defclass=, =defmethod= in a function, =add-method=, =eval=  | 0.4 MB       |
+| =:macros=           | =macroexpand=, =macro-function=, =constantp=, =eval=         | 0.9 MB       |
 | =:debug-info=       | always                                                       | 3 to 12 MB   |
 | =:external-formats= | always                                                       | 3 MB         |
 | =:character-names=  | always                                                       | 1.3 MB       |
@@ -63,6 +64,9 @@ read it and compiles code to call it.
   evaluates code, all of =COMMON-LISP= is kept too. =fdefinition= and
   =symbol-value= don't count, because a symbol that the program mentions is kept
   with its function and value anyway.
+- =:macros= is calling macro expanders. Without it each macro has a small
+  stand-in, which keeps =macro-function= and the pretty printer working. PCL
+  expands its own macros and the usual control forms at run time, so those stay.
 - =:class-definition= is making and changing classes, generic functions and
   methods while the program runs. Those that were loaded work without it. It is
   sometimes kept without need, as for cl-ppcre: code that ran while the program
