@@ -13,6 +13,9 @@
   (let ((entries (part-entries part)))
     (loop for x across *objects*
           for callee = (and (code-component-p x) (program-code-p x)
+                            ;; Libraries often expand in their macros, which
+                            ;; doesn't take keeping the expanders.
+                            (not (and (eq part :macros) (expander-code-p x)))
                             (code-refers-p x entries))
           when callee
           return (format nil "~S calls ~S" (code-name x)
@@ -45,7 +48,8 @@
 ;;; those put back and why. Functions that would only be there because of :NAMES
 ;;; don't count: with them, most libraries seem to call EVAL.
 (defun choose-parts (toplevel objects keep drop)
-  (let ((without (union drop (set-difference '(:compiler :evaluator :names :class-definition)
+  (let ((without (union drop (set-difference '(:compiler :evaluator :names
+                                               :class-definition :macros)
                                              keep)))
         (reasons '()))
     (flet ((add (part reason)
@@ -149,6 +153,9 @@
                      (lambda (deinit)
                        (funcall deinit)
                        (unencapsulate 'sb-impl::deinit 'shake)
+                       ;; The last hooks have run, so nothing expands any more.
+                       (when (memq :macros without)
+                         (replace-expanders))
                        (mark-for toplevel objects without)
                        (prune-all #'order-code)
                        (mapc #'makunbound *tables*))))
@@ -243,9 +250,10 @@ return its name. SYSTEM is the name of an ASDF system or a list of compiled file
 - TOPLEVEL: the function to start with, a symbol or a string. Default: the
   system's :ENTRY-POINT.
 - KEEP, DROP: lists of parts to keep or to leave out. :COMPILER, :EVALUATOR,
-  :NAMES (functions, variables and classes that are only found by name) and
+  :NAMES (functions, variables and classes that are only found by name),
   :CLASS-DEFINITION (making and changing classes, generic functions and methods)
-  are kept if the program calls something that needs them. :DEBUG-INFO,
+  and :MACROS (expanding macros at run time) are kept if the program calls
+  something that needs them. :DEBUG-INFO,
   :EXTERNAL-FORMATS and :CHARACTER-NAMES are kept unless they are in DROP. KEEP can
   also have symbols, and names of packages as strings.
 - COMPRESSION: as for SAVE-LISP-AND-DIE. A compressed program starts more slowly.

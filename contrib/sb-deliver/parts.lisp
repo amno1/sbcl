@@ -84,6 +84,8 @@
          sb-interpreter:fun-lambda-expression
          sb-interpreter:fun-source-location))
     (:names)
+    ;; The expanders, which REPLACE-EXPANDERS takes from the macros
+    (:macros)
     ;; Making and changing classes, generic functions and methods
     (:class-definition
      sb-mop:ensure-class sb-mop:ensure-class-using-class sb-pcl::load-defclass
@@ -121,18 +123,94 @@
     (:names intern sb-impl::intern2 find-symbol sb-impl::find-symbol2 find-all-symbols
      read read-preserving-whitespace read-from-string sb-impl::%read-from-string
      sb-impl::%read-from-string/safe read-delimited-list
-     sb-impl::package-iter-step apropos-list)))
+     sb-impl::package-iter-step apropos-list)
+    ;; A call of MACRO-FUNCTION may be only a test, but it can be to expand.
+    (:macros macroexpand macroexpand-1 macro-function constantp
+     sb-int:%macroexpand sb-int:%macroexpand-1 get-setf-expansion
+     sb-walker:walk-form sb-walker:macroexpand-all)))
 
 ;;; What the compiler makes of a call, and what the program has
 (defparameter *source-names*
   '((sb-impl::intern2 . intern) (sb-impl::find-symbol2 . find-symbol)
     (sb-impl::%read-from-string . read-from-string)
     (sb-impl::%read-from-string/safe . read-from-string)
-    (sb-impl::package-iter-step . do-symbols)))
+    (sb-impl::package-iter-step . do-symbols)
+    (sb-int:%macroexpand . macroexpand)
+    (sb-int:%macroexpand-1 . macroexpand-1)))
 
 ;;; The part on the left makes no sense without that on the right.
 (defparameter *implied-parts*
-  '((:compiler . :evaluator) (:evaluator . :names) (:evaluator . :class-definition)))
+  '((:compiler . :evaluator) (:evaluator . :names)
+    (:evaluator . :class-definition) (:evaluator . :macros)))
+
+;;;; Macros
+
+;;; Without :MACROS, a macro gets one of these for its expander. The pretty
+;;; printer indents a macro form by the lambda list of its expander, so there
+;;; is one for each number of arguments that can come before &BODY.
+(macrolet ((define (name lambda-list)
+             `(defmacro ,name ,lambda-list
+                (declare (ignore ,@(set-difference lambda-list
+                                                   lambda-list-keywords)))
+                (error 'part-missing :name "MACROEXPAND" :part "MACROS"))))
+  (define stand-in-plain (&rest forms))
+  (define stand-in-0 (&body forms))
+  (define stand-in-1 (&optional a &body forms))
+  (define stand-in-2 (&optional a b &body forms))
+  (define stand-in-3 (&optional a b c &body forms))
+  (define stand-in-4 (&optional a b c d &body forms))
+  (define stand-in-5 (&optional a b c d e &body forms))
+  (define stand-in-6 (&optional a b c d e f &body forms))
+  (define stand-in-7 (&optional a b c d e f g &body forms))
+  (define stand-in-8 (&optional a b c d e f g h &body forms)))
+
+;;; Indexed by the number of arguments before &BODY
+(defparameter *stand-ins*
+  #(stand-in-0 stand-in-1 stand-in-2 stand-in-3 stand-in-4 stand-in-5
+    stand-in-6 stand-in-7 stand-in-8))
+(declaim (type simple-vector *stand-ins*))
+
+(defun stand-in (expander)
+  "Return what replaces the macro function EXPANDER."
+  (let ((indent (sb-pretty::macro-indentation expander)))
+    (macro-function
+     (if indent
+         (svref *stand-ins* (min indent (1- (length *stand-ins*))))
+         'stand-in-plain))))
+
+;;; PCL expands macros at run time: it walks the forms that it makes for a
+;;; generic function, to find the compiled function that fits. Those forms use
+;;; PCL's own macros and these. The effective method of a method combination of
+;;; the program's own can use any macro, so REASON-TO-KEEP looks for one.
+(defparameter *walked-macros*
+  '(lambda and or cond when unless case ecase typecase etypecase prog prog*
+    prog1 prog2 return setf psetf setq psetq incf decf push pop
+    multiple-value-bind multiple-value-list dolist dotimes))
+(declaim (type list *walked-macros*))
+
+(defun walked-macro-p (name)
+  (or (eq (symbol-package name) (find-package "SB-PCL"))
+      (memq name *walked-macros*)))
+
+(defun replace-expanders ()
+  "Give every macro that PCL doesn't expand a stand-in for its expander."
+  (let ((macros '()))
+    (sb-vm:map-allocated-objects
+     (lambda (object type size)
+       (declare (ignore type size))
+       (when (and (symbolp object) (macro-function object)
+                  (not (walked-macro-p object)))
+         (push object macros)))
+     :all)
+    (dolist (name macros)
+      (setf (sb-int:info :function :macro-function name)
+            (stand-in (macro-function name))))))
+
+;;; Code that only runs to expand a macro or a place
+(defun expander-code-p (code)
+  (typep (code-name code)
+         '(cons (member macro-function sb-impl::setf-expander
+                        sb-impl::%defsetf))))
 
 ;;;; The compiler
 
