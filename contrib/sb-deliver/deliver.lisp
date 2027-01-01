@@ -111,6 +111,25 @@
 (defun save-whole-program (file toplevel)
   (save-program file (make-toplevel toplevel (program-hooks))))
 
+;;; The cells of the linkage table go after the last call of a Lisp function
+;;; and before the collection that saves the core.
+(defun detach-before-saving ()
+  #+linkage-space
+  (with-unlocked-packages ("SB-IMPL")
+    (encapsulate 'sb-impl::gc-and-save 'shake
+                 (lambda (save &rest arguments)
+                   (detach-linkage-cells)
+                   (apply save arguments)))))
+
+;;; With immobile code, saving orders the code, which takes the disassembler.
+;;; The program may not have it after pruning, so order the code before that,
+;;; and not again.
+(defun order-code ()
+  #+(and x86-64 immobile-code)
+  (with-unlocked-packages ("SB-VM")
+    (sb-vm::choose-code-component-order)
+    (encapsulate 'sb-vm::choose-code-component-order 'shake #'no-op)))
+
 (defun save-shaken-program (file toplevel keep drop compression report)
   (let ((toplevel (make-toplevel toplevel (program-hooks)))
         (objects (loop for x in keep
@@ -131,8 +150,9 @@
                        (funcall deinit)
                        (unencapsulate 'sb-impl::deinit 'shake)
                        (mark-for toplevel objects without)
-                       (prune-all)
+                       (prune-all #'order-code)
                        (mapc #'makunbound *tables*))))
+      (detach-before-saving)
       (save-program file toplevel compression))))
 
 ;;;; In the author's process

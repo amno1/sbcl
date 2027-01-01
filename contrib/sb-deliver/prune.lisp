@@ -130,6 +130,64 @@
      (list (remove-if-not #'marked-p (car value))))
     (t nil)))
 
+;;;; Definitions with a linkage table
+
+;;; Calls of a name go through its cell in the linkage table. Unbinding a
+;;; symbol leaves its cell alone until the final collection, so that what runs
+;;; until then keeps working.
+
+;;; The symbols that lose their function, whose cells are taken from them later
+(defvar *detached* '())
+(declaim (type list *detached*))
+
+#+linkage-space
+(progn
+
+(defun clear-function-slot (symbol)
+  (with-pinned-objects (symbol)
+    (setf (sap-ref-word (int-sap (get-lisp-obj-address symbol))
+                        (- (ash sb-vm:symbol-fdefn-slot sb-vm:word-shift)
+                           sb-vm:other-pointer-lowtag))
+          0)))
+
+(defun prune-definition (symbol)
+  (when (fboundp symbol)
+    (let ((new (gethash symbol *cuts*)))
+      (cond ((and new (marked-p new))
+             (later (fset symbol new)))
+            ((not (marked-p (%symbol-function symbol)))
+             (push symbol *detached*)
+             (later (clear-function-slot symbol)))))))
+
+(defun clear-linkage-index (symbol)
+  (with-pinned-objects (symbol)
+    (let ((sap (int-sap (get-lisp-obj-address symbol)))
+          (offset (- (ash sb-vm:symbol-hash-slot sb-vm:word-shift)
+                     sb-vm:other-pointer-lowtag)))
+      (setf (sap-ref-32 sap offset)
+            (dpb 0 (byte sb-vm:n-linkage-index-bits
+                         sb-vm:symbol-linkage-index-pos)
+                 (sap-ref-32 sap offset)))))
+  (aver (zerop (sb-vm::fname-linkage-index symbol))))
+
+(defun forget-linkage-name (index)
+  (let ((map sb-vm::*linkage-name-map*))
+    (multiple-value-bind (high low)
+        (floor index (weak-vector-len (svref map 0)))
+      (setf (weak-vector-ref (svref map high) low) nil))))
+
+;;; A symbol keeps alive what is in its linkage cell. Take the cells from the
+;;; symbols that have no function any more, so that the collection frees both.
+;;; Call this right before that collection, which also frees the cells.
+(defun detach-linkage-cells ()
+  (dolist (symbol (shiftf *detached* '()))
+    (let ((index (sb-vm::fname-linkage-index symbol)))
+      (unless (zerop index)
+        (forget-linkage-name index)
+        (clear-linkage-index symbol)))))
+
+) ; #+linkage-space
+
 ;;;; Symbols
 
 (defun live-info-p (symbol key number value)
@@ -161,9 +219,12 @@
              (later (%set-symbol-global-value x new))))
           ((not (or (marked-p value) (memq x *tables*)))
            (later (%set-symbol-global-value x (make-unbound-marker))))))
+  #-linkage-space
   (awhen (find-fdefn x)
     (unless (marked-p it)
       (later (sb-vm::cas-symbol-fdefn x it 0))))
+  #+linkage-space
+  (prune-definition x)
   (let ((holder (symbol-%info x)))
     (when holder
       (let* ((old (symbol-dbinfo x))
@@ -256,7 +317,9 @@
          (later (setf (%code-debug-info x) info)))))
     (fdefn
      (let ((new (fdefn-replacement x)))
-       (when new (later (setf (fdefn-fun x) new))))
+       (when new
+         #-linkage-space (later (setf (fdefn-fun x) new))
+         #+linkage-space (later (fset x new))))
      (unless (known-name-p (fdefn-name x)) (later (forget-fdefn-name x))))
     (function
      (when (and (funcallable-instance-p x) (sb-pcl::fsc-instance-p x))
@@ -264,9 +327,11 @@
          (when rules
            (prune-standard-slots (sb-pcl::fsc-instance-slots x) rules)))))))
 
-(defun prune-all ()
+;;; BEFORE-CHANGES is called while the system is still whole.
+(defun prune-all (&optional before-changes)
   (setq *changes* '())
   (loop for id from 1 below (length *objects*)
         do (prune (aref *objects* id)))
+  (when before-changes (funcall (the function before-changes)))
   (dolist (change (shiftf *changes* nil))
     (funcall (the function change))))
