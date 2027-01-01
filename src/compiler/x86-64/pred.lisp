@@ -336,7 +336,7 @@
   (:results (res :scs (descriptor-reg)))
   (:info true)
   (:generator 1
-    (move res null-tn)
+    (load-symbol res nil)
     (inst jmp done)
     (emit-label true)
     (load-symbol res t)
