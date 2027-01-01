@@ -411,8 +411,7 @@
 
 ;;; Only these functions of CLOS refer to the compiler or to EVAL. PCL-COMPILE
 ;;; looks at *COMPILER-PRESENT-P* first, and the others define classes.
-;;; Code doesn't record its calls of standard functions with a linkage space.
-(with-test (:name :references-to-the-compiler :skipped-on :linkage-space)
+(with-test (:name :references-to-the-compiler)
   (let ((names '()))
     (dolist (code (sb-vm:list-allocated-objects :all :type sb-vm:code-header-widetag))
       (let ((info (sb-kernel:%code-debug-info code)))
@@ -428,7 +427,7 @@
                                   sb-c:compile-in-lexenv
                                   sb-c:eval-with-compile-in-lexenv
                                   sb-int:eval-in-lexenv
-                                  sb-int:simple-eval-in-lexenv
+                                  #-sb-fasteval sb-int:simple-eval-in-lexenv
                                   sb-impl::%simple-eval))
               (push (sb-kernel:%simple-fun-name fun) names))))))
     (assert (null (set-exclusive-or
