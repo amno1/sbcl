@@ -24,6 +24,20 @@
   (defun %simd-pack-256-2 (x) (error "Called %SIMD-PACK-256-2 ~S" x))
   (defun %simd-pack-256-3 (x) (error "Called %SIMD-PACK-256-3 ~S" x)))
 
+;;; Constants in code are only aligned to 16 bytes, so a 32-byte load of one
+;;; can straddle a cache line.  A repeated 8 or 16 byte pattern is broadcast
+;;; from a constant of that size instead, which cannot straddle.  The float
+;;; forms of the broadcasts are used, because they only need AVX.
+;;; Return true if Y was loaded, and NIL if X has no such pattern.
+(defun broadcast-avx2-constant (y p0 p1 p2 p3)
+  (cond ((= p0 p1 p2 p3)
+         (inst vbroadcastsd y (register-inline-constant :qword p0))
+         t)
+        ((and (= p0 p2) (= p1 p3))
+         (let ((oword (logior p0 (ash p1 64))))
+           (inst vbroadcastf128 y (register-inline-constant :oword oword)))
+         t)))
+
 (define-move-fun (load-int-avx2-immediate 1) (vop x y)
                  ((fp-immediate) (int-avx2-reg))
   (let* ((x  (tn-value x))
@@ -36,6 +50,7 @@
           ((= p0 p1 p2 p3 (ldb (byte 64 0) -1))
            ;; don't think this is recognized as dependency breaking...
            (inst vpcmpeqd y y y))
+          ((broadcast-avx2-constant y p0 p1 p2 p3))
           (t
            (inst vmovdqu y (register-inline-constant x))))))
 
@@ -51,6 +66,7 @@
            (inst vxorps y y y))
           ((= p0 p1 p2 p3 (ldb (byte 64 0) -1))
            (inst vpcmpeqd y y y))
+          ((broadcast-avx2-constant y p0 p1 p2 p3))
           (t
            (inst vmovups y (register-inline-constant x))))))
 

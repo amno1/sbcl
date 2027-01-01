@@ -272,3 +272,41 @@
     ;; ... and never re-read from memory inside the loop body.
     (assert (notany (lambda (line) (search "[RIP" line))
                     (subseq lines head (1+ tail))))))
+
+(defun %simd-pack-256-words (pack)
+  (values (sb-vm::%simd-pack-256-0 pack)
+          (sb-vm::%simd-pack-256-1 pack)
+          (sb-vm::%simd-pack-256-2 pack)
+          (sb-vm::%simd-pack-256-3 pack)))
+
+(with-test (:name :load-simd-pack-256-broadcast-constant)
+  ;; A repeated 8 or 16 byte pattern is broadcast, so that loading it can
+  ;; never straddle a cache line.
+  (flet ((check (maker type sc reader values instruction)
+           (let ((fun (checked-compile
+                       `(lambda ()
+                          (,reader
+                           (sb-vm::inline-vop
+                               (((x ,sc ,type) (,maker . ,values)))
+                               ((r ,sc ,type))
+                             (sb-vm::move r x)))))))
+             (assert (equal (multiple-value-list (funcall fun)) values))
+             (assert (search instruction
+                             (with-output-to-string (s)
+                               (disassemble fun :stream s)))))))
+    (loop for (words instruction)
+          in '(((5 5 5 5) "VBROADCASTSD YMM")
+               ((1 2 1 2) "VBROADCASTF128 YMM")
+               ((1 1 2 2) "VMOVDQU YMM")
+               ((1 2 3 4) "VMOVDQU YMM"))
+          do (check 'sb-ext:%make-simd-pack-256-ub64
+                    'sb-vm::simd-pack-256-ub64 'sb-vm::int-avx2-reg
+                    '%simd-pack-256-words words instruction))
+    (check 'sb-ext:%make-simd-pack-256-single
+           'sb-vm::simd-pack-256-single 'sb-vm::single-avx2-reg
+           '%simd-pack-256-singles (make-list 8 :initial-element 1.5f0)
+           "VBROADCASTSD YMM")
+    (check 'sb-ext:%make-simd-pack-256-double
+           'sb-vm::simd-pack-256-double 'sb-vm::double-avx2-reg
+           '%simd-pack-256-doubles '(1d0 2d0 1d0 2d0)
+           "VBROADCASTF128 YMM")))
