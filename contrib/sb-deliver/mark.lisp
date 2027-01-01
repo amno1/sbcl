@@ -334,6 +334,15 @@
 
 ;;; Global variables whose value isn't simply needed, and the functions that
 ;;; mark it and that return what is left of it
+;;; Only DISASSEMBLE reads the list of the machine instructions.
+(defun mark-instructions (value from)
+  (unless (without-p :compiler)
+    (mark value from)))
+
+(defun pruned-instructions (value)
+  (unless (without-p :compiler)
+    value))
+
 (defparameter *variable-rules*
   `((sb-impl::*fdefns* note pruned-fdefns)
     (sb-impl::*info-environment* note pruned-info-environment)
@@ -341,6 +350,7 @@
     (sb-impl::*deprecated-exports* mark-deprecated-exports pruned-deprecated-exports)
     (sb-impl::*output-routines* mark-stream-routines pruned-stream-routines)
     (sb-impl::*input-routines* mark-stream-routines pruned-stream-routines)
+    (sb-disassem::*instructions* mark-instructions pruned-instructions)
     ;; These only save space.
     (sb-pcl::*pv-tables* note empty-pv-tables)
     (sb-pcl::*slot-name-lists* mark-hashset-functions empty-hashset)
