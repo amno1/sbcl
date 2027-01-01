@@ -580,3 +580,35 @@
                      ((r int-avx512-reg sb-vm::simd-pack-512-ub64))
                    (move r x))))
     (() #1#)))
+
+(with-test (:name :load-simd-pack-512-broadcast-constant)
+  ;; A repeated 8 or 16 byte pattern is broadcast, so that loading it can
+  ;; never straddle a cache line.
+  (flet ((check (maker type sc reader values instruction)
+           (let ((fun (checked-compile
+                       `(lambda ()
+                          (,reader
+                           (sb-vm::inline-vop
+                               (((x ,sc ,type) (,maker . ,values)))
+                               ((r ,sc ,type))
+                             (sb-vm::move r x)))))))
+             (assert (equal (multiple-value-list (funcall fun)) values))
+             (assert (search instruction
+                             (with-output-to-string (s)
+                               (disassemble fun :stream s)))))))
+    (loop for (words instruction)
+          in '(((5 5 5 5 5 5 5 5) "VPBROADCASTQ ZMM")
+               ((1 2 1 2 1 2 1 2) "VBROADCASTI32X4 ZMM")
+               ((1 2 3 4 1 2 3 4) "VMOVDQU64 ZMM")
+               ((1 2 3 4 5 6 7 8) "VMOVDQU64 ZMM"))
+          do (check 'sb-ext:%make-simd-pack-512-ub64
+                    'sb-vm::simd-pack-512-ub64 'sb-vm::int-avx512-reg
+                    '%simd-pack-512-ints words instruction))
+    (check 'sb-ext:%make-simd-pack-512-single
+           'sb-vm::simd-pack-512-single 'sb-vm::single-avx512-reg
+           '%simd-pack-512-singles (make-list 16 :initial-element 1.5f0)
+           "VPBROADCASTQ ZMM")
+    (check 'sb-ext:%make-simd-pack-512-double
+           'sb-vm::simd-pack-512-double 'sb-vm::double-avx512-reg
+           '%simd-pack-512-doubles '(1d0 2d0 1d0 2d0 1d0 2d0 1d0 2d0)
+           "VBROADCASTI32X4 ZMM")))

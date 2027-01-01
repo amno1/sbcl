@@ -210,6 +210,24 @@
     (inst vptestmd k temp temp)
     (inst kmovq ones k)))
 
+;;; Constants in code are only aligned to 16 bytes, so a 64-byte load of one
+;;; can straddle a cache line, or a page.  A repeated 8 or 16 byte pattern is
+;;; broadcast from a constant of that size instead, which cannot straddle.
+(defun load-avx512-constant (y x)
+  #+sb-xc-host
+  (inst vmovdqu64 y (register-inline-constant x))
+  #-sb-xc-host
+  (let* ((value (second (%simd-pack-512-inline-constant x)))
+         (qword (ldb (byte 64 0) value))
+         (oword (ldb (byte 128 0) value)))
+    (cond ((= value (loop for i below 512 by 64 sum (ash qword i)))
+           (inst vpbroadcastq y (register-inline-constant :qword qword)))
+          ((= value (loop for i below 512 by 128 sum (ash oword i)))
+           ;; With a ZMM destination this encodes VBROADCASTI32X4.
+           (inst vbroadcasti128 y (register-inline-constant :oword oword)))
+          (t
+           (inst vmovdqu64 y (register-inline-constant x))))))
+
 (define-move-fun (load-int-avx512-immediate 1) (vop x y)
                  ((fp-immediate) (int-avx512-reg))
   (let ((x (tn-value x)))
@@ -219,7 +237,7 @@
             ((zerop ones)
              (inst vpternlogd y y y #xFF))
             (t
-             (inst vmovdqu64 y (register-inline-constant x)))))))
+             (load-avx512-constant y x))))))
 
 (define-move-fun (load-float-avx512-immediate 1) (vop x y)
                  ((fp-immediate fp-immediate)
@@ -231,7 +249,7 @@
             ((zerop ones)
              (inst vpternlogd y y y #xFF))
             (t
-             (inst vmovdqu64 y (register-inline-constant x)))))))
+             (load-avx512-constant y x))))))
 
 (define-move-fun (load-int-avx512 2) (vop x y)
   ((int-avx512-stack) (int-avx512-reg))
