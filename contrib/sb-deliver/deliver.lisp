@@ -7,9 +7,31 @@
 
 ;;;; In the process that has the program
 
+;;; Is NAME a symbol of Common Lisp or of SBCL?
+(defun system-name-p (name)
+  (let ((package (symbol-package name)))
+    (and package
+         (or (eq package (find-package "COMMON-LISP"))
+             (sb-impl::system-package-p package)))))
+
+;;; The name of a method combination that the program defines, or NIL
+(defun own-method-combination ()
+  (loop for x across *objects*
+        for name = (and (typep x 'standard-generic-function)
+                        (slot-boundp x 'sb-pcl::%method-combination)
+                        (sb-pcl::method-combination-type-name
+                         (sb-mop:generic-function-method-combination x)))
+        when (and name (not (system-name-p name)))
+          return name))
+
 ;;; Return a text that says which function of the marked program calls an entry
-;;; of PART, or NIL.
+;;; of PART, or why else the program needs it, or NIL.
 (defun reason-to-keep (part)
+  (when (eq part :macros)
+    (let ((name (own-method-combination)))
+      (when name
+        (return-from reason-to-keep
+          (format nil "~S is a method combination of the program" name)))))
   (let ((entries (part-entries part)))
     (loop for x across *objects*
           for callee = (and (code-component-p x) (program-code-p x)
