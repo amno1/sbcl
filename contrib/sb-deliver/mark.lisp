@@ -34,7 +34,7 @@
 ;;; The variables above whose values are big, and aren't part of the program
 (defparameter *tables*
   '(*ids* *objects* *parents* *fully* *waiting* *waiting-slots* *queue* *cuts*
-    *rules-by-layout* *iteration*))
+    *rules-by-layout* *trap-debug-info* *iteration*))
 (declaim (type list *tables*))
 
 (declaim (inline heap-pointer-p container id))
@@ -613,11 +613,28 @@
 ;;; Without debug info, all code gets the same one, which says nothing.
 (defvar *no-debug-info*)
 
+;;; But some code reads special variables with a trap for those that the thread
+;;; hasn't bound. The runtime needs the EH-LOCS of such code to handle it.
+(defvar *trap-debug-info*)             ; debug info -> what is left of it
+(declaim (type hash-table *trap-debug-info*))
+
+(defun keep-eh-locs (info n-functions)
+  (let ((new (make-empty-debug-info n-functions)))
+    (setf (%instance-ref new (get-dsd-index sb-c::compiled-debug-info
+                                            sb-c::eh-locs))
+          (sb-c::compiled-debug-info-eh-locs info))
+    new))
+
 (defun needed-debug-info (code)
   (let ((info (%code-debug-info code)))
-    (if (and (without-p :debug-info) (sb-c::compiled-debug-info-p info))
-        *no-debug-info*
-        info)))
+    (cond ((not (and (without-p :debug-info)
+                     (sb-c::compiled-debug-info-p info)))
+           info)
+          ((not (sb-c::compiled-debug-info-eh-locs info))
+           *no-debug-info*)
+          ((gethash info *trap-debug-info*))
+          (t (setf (gethash info *trap-debug-info*)
+                   (keep-eh-locs info (code-n-entries code)))))))
 
 (defun make-empty-debug-info (n-functions)
   (let* ((old (%code-debug-info (fun-code-header #'no-op)))
@@ -725,6 +742,7 @@
           *waiting* (make-hash-table :test 'eq :size 20000)
           *waiting-slots* (make-hash-table :test 'eq :size 20000)
           *rules-by-layout* (make-hash-table :test 'eq)
+          *trap-debug-info* (make-hash-table :test 'eq)
           *objects* (numbers t 500000)
           *parents* (numbers '(unsigned-byte 32) 500000)
           *fully* (numbers '(unsigned-byte 2) 500000)
