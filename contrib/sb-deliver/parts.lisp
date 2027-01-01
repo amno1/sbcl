@@ -163,7 +163,10 @@
                   (when (and macro-p (fboundp x))
                     (visit (or (macro-function x) (%symbol-function x))))))))
       (loop for i from sb-vm:code-constants-offset below (code-header-words code)
-            do (visit (code-header-ref code i))))
+            do (visit (code-header-ref code i)))
+      (dolist (name (linked-names code))
+        (visit (cond ((not (symbolp name)) name)
+                     ((fboundp name) (%symbol-function name))))))
     callees))
 
 (defun reachable (list function)

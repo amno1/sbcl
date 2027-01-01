@@ -183,11 +183,24 @@
                     (eq package #.*package*)
                     (eql (mismatch "ASDF/" (package-name package)) 5)))))))
 
+;;; Return what CODE calls through the linkage table: symbols, and the FDEFNs
+;;; of names like (SETF FOO). Without such a table, the calls are among the
+;;; constants in the code header.
+(defun linked-names (code)
+  #+linkage-space
+  (loop for index in (sb-c:unpack-code-fixup-locs (sb-vm::%code-fixups code))
+        collect (sb-vm::linkage-addr->name index :index))
+  #-linkage-space
+  (progn code '()))
+
 (defun code-refers-p (code names)
-  (loop for i from sb-vm:code-constants-offset below (code-header-words code)
-        for x = (code-header-ref code i)
-        for name = (if (fdefn-p x) (fdefn-name x) x)
-        thereis (and name (symbolp name) (car (memq name names)))))
+  (flet ((wanted (x)
+           (let ((name (if (fdefn-p x) (fdefn-name x) x)))
+             (and name (symbolp name) (car (memq name names))))))
+    (or (loop for i from sb-vm:code-constants-offset
+                below (code-header-words code)
+              thereis (wanted (code-header-ref code i)))
+        (some #'wanted (linked-names code)))))
 
 (defun note-iteration (code)
   (when (and (neq *iteration* t) (program-code-p code)
@@ -370,13 +383,31 @@
 (defun global-value (symbol)
   (sb-sys:%primitive sb-c:fast-symbol-global-value symbol))
 
+;;; What a call of the symbol NAME runs in the program, or NIL. With a linkage
+;;; table, the function is in the symbol itself.
+#+linkage-space
+(defun symbol-definition (name)
+  (and (fboundp name)
+       (or (gethash name *cuts*) (%symbol-function name))))
+
+;;; A call needs what NAME runs, but nothing else of a symbol.
+(defun mark-callee (name from)
+  (cond ((symbolp name)
+         (mark-name name from)
+         #+linkage-space
+         (awhen (symbol-definition name) (mark it from)))
+        (t (mark name from))))
+
 (defun scan-symbol (x id)
   (mark (symbol-name x) id)
   (mark (symbol-package x) id)
   (let ((value (global-value x)))
     (when (and (heap-pointer-p value) (not (memq x *tables*)))
       (funcall (or (second (variable-rule x)) 'mark) value id)))
+  #-linkage-space
   (awhen (find-fdefn x) (mark it id))
+  #+linkage-space
+  (awhen (symbol-definition x) (mark it id))
   (let ((holder (symbol-%info x)))
     (note holder id)
     (when (listp holder) (mark (car holder) id)))
@@ -637,6 +668,8 @@
        (unless (quiet-code-p x) (setf (aref *fully* id) 2))
        (loop for i from (1+ sb-vm:code-debug-info-slot) below (code-header-words x)
              do (visit (code-header-ref x i)))
+       (dolist (name (linked-names x))
+         (mark-callee name id))
        (note-iteration x))
       (weak-pointer)
       (simple-vector
@@ -657,9 +690,15 @@
     (setf (fill-pointer *queue*) 0)))
 
 (defun runtime-roots ()
-  "What the C runtime refers to"
+  "What the C runtime and the assembler routines refer to"
   (let ((roots (list sb-impl::*id->package* 'sb-kernel::+save-lisp-clobbered-globals+
                      'sb-fasl:*assembler-routines* 'sb-sys:*linkage-info*)))
+    ;; Assembler routines and the C runtime call these through their linkage
+    ;; cells, and nothing in Lisp records that.
+    #+linkage-space
+    (setq roots (append (coerce sb-vm:+static-fdefns+ 'list)
+                        sb-vm:+c-callable-fdefns+
+                        roots))
     (sb-vm:map-allocated-objects
      (lambda (x type size)
        (declare (ignore type size))
