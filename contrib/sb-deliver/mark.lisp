@@ -284,12 +284,18 @@
         (incf i)
         (when (>= i end) (return))))))
 
-(defun info-number-rule (number)
-  (if (or (= number 0) (= number sb-impl::+fdefn-info-num+)) ; 0 is a META-INFO
-      t
-      (let ((meta (svref sb-impl::*info-types* number)))
-        (info-rule (sb-impl::meta-info-category meta)
-                   (sb-impl::meta-info-kind meta)))))
+;;; Under sb-fasteval the definition of a special operator, which is kept with
+;;; the information about its name, is the interpreter's handlers for it.
+(defun info-number-rule (number value)
+  (declare (ignorable value))
+  (cond #+sb-fasteval
+        ((and (= number sb-impl::+fdefn-info-num+) (consp value))
+         :evaluator)
+        ;; 0 is a META-INFO
+        ((or (= number 0) (= number sb-impl::+fdefn-info-num+)) t)
+        (t (let ((meta (svref sb-impl::*info-types* number)))
+             (info-rule (sb-impl::meta-info-category meta)
+                        (sb-impl::meta-info-kind meta))))))
 
 ;;; TYPE-OF and FIND-CLASS need to get from the name of a class to the class.
 (defun class-info-number-p (number)
@@ -323,7 +329,8 @@
     ;; NIL isn't kept, of the others the members that something else needs are
     ((nil :members :direct-methods))
     (:name (mark-name value from))
-    (:compiler (unless (without-p :compiler) (mark value from)))))
+    (:compiler (unless (without-p :compiler) (mark value from)))
+    (:evaluator (unless (without-p :evaluator) (mark value from)))))
 
 ;;; Global variables whose value isn't simply needed, and the functions that
 ;;; mark it and that return what is left of it
@@ -415,7 +422,8 @@
     (note it id)
     (map-packed-info (lambda (key number value)
                        (cond ((eql key 0)
-                              (apply-rule (info-number-rule number) value id))
+                              (apply-rule (info-number-rule number value)
+                                          value id))
                              ;; (SETF X) is needed if there is a list that names
                              ;; it. A macro can make such a list from parts.
                              ((= number sb-impl::+fdefn-info-num+)

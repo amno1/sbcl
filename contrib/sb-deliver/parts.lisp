@@ -57,7 +57,7 @@
 
 ;;; Each part, then functions, each a name or a list of name and replacement
 (defparameter *parts*
-  '(;; The rest of the compiler is found by COMPILER-CUTS.
+  `(;; The rest of the compiler is found by COMPILER-CUTS.
     (:compiler
      compile compile-file disassemble sb-kernel::%compiler-defstruct
      ;; These are called in normal operation, for the compiler.
@@ -66,9 +66,23 @@
      (sb-kernel::preinform-compiler-about-accessors no-op)
      (sb-disassem::get-random-tn-name no-op))
     (:evaluator
-     eval sb-impl::%simple-eval sb-impl::eval-tlf sb-int:simple-eval-in-lexenv
-     sb-eval:eval-in-native-environment sb-eval::eval-in-environment
-     sb-int:make-macro-lambda load require)
+     eval sb-impl::%simple-eval sb-impl::eval-tlf
+     #-sb-fasteval sb-int:simple-eval-in-lexenv
+     #+sb-eval sb-eval:eval-in-native-environment
+     #+sb-eval sb-eval::eval-in-environment
+     #+sb-fasteval sb-interpreter:eval-in-environment
+     sb-int:make-macro-lambda load require
+     ;; These are only called with an environment or a function of the
+     ;; interpreter, and without EVAL there is none of either.
+     #+sb-fasteval
+     ,@'(sb-interpreter:env-policy sb-interpreter:lexenv-from-env
+         sb-interpreter:find-lexical-var sb-interpreter:find-lexical-fun
+         sb-interpreter::fun-lexically-notinline-p
+         sb-interpreter::inline-syntactic-closure-lambda
+         sb-interpreter::lexically-unlocked-symbol-p
+         sb-interpreter:list-locals sb-interpreter:%fun-ftype
+         sb-interpreter:fun-lambda-expression
+         sb-interpreter:fun-source-location))
     (:names)
     ;; Making and changing classes, generic functions and methods
     (:class-definition
