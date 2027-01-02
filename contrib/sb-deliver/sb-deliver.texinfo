@@ -119,7 +119,8 @@ These are kept unless they are in the @code{:drop} argument of
   unhandled error only prints its message, and some messages say
   less.
 
-@item @code{:external-formats}. Without it, UTF-8, Latin-1 and ASCII remain.
+@item @code{:external-formats}. Without it, UTF-8, Latin-1 and ASCII remain,
+and UCS-2 on Windows.
 
 @item @code{:character-names}. Without it, @code{char-name} returns @code{"UE9"} for the
   character with the code 233.

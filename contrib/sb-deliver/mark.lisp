@@ -380,8 +380,9 @@
 (defun mark-uncut (value from)
   (mark (uncut value) from))
 
-;;; The names of external formats that are there without :EXTERNAL-FORMATS
-(defparameter *basic-formats* '(:utf-8 :latin-1 :us-ascii))
+;;; The names of external formats that are there without :EXTERNAL-FORMATS.
+;;; Windows passes the command line and file names as UCS-2.
+(defparameter *basic-formats* '(:utf-8 :latin-1 :us-ascii #+win32 :ucs-2))
 
 (defun wanted-format-names-p (names)
   (or (not (without-p :external-formats)) (intersection names *basic-formats*)))
