@@ -89,6 +89,9 @@
 (with-test (:name (:deliver :slots :only-by-known-names))
   (check-program "quiet-slots" '(()) *all*))
 
+(with-test (:name (:deliver :slots :only-in-printed-errors))
+  (check-program "print-errors" '(()) '() *all*))
+
 (with-test (:name (:deliver :library-functions))
   (check-program "edge" '(()) '() *all-but-text*))
 

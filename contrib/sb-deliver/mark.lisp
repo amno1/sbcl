@@ -24,17 +24,19 @@
 (defvar *without* '())                  ; parts that the program doesn't have
 (defvar *iteration*)                    ; T if the program iterates over slots,
                                         ; else thunks to call if it does
+(defvar *accessed-slots*)               ; slot names used through accessors
 (declaim (ftype function compute-cuts no-op value-count))
 
 (defun without-p (part) (memq part *without*))
 
-(declaim (type hash-table *ids* *waiting* *waiting-slots* *cuts*)
+(declaim (type hash-table *ids* *waiting* *waiting-slots* *cuts*
+               *accessed-slots*)
          (type (and vector (not simple-array)) *objects* *parents* *fully* *queue*))
 
 ;;; The variables above whose values are big, and aren't part of the program
 (defparameter *tables*
   '(*ids* *objects* *parents* *fully* *waiting* *waiting-slots* *queue* *cuts*
-    *rules-by-layout* *trap-debug-info* *iteration*))
+    *rules-by-layout* *trap-debug-info* *iteration* *accessed-slots*))
 (declaim (type list *tables*))
 
 (declaim (inline heap-pointer-p container id))
@@ -160,9 +162,21 @@
           (push #'once *iteration*)
           (dolist (name (list slot-name class-name))
             (let ((id (id name)))
-              (if (and id (= (aref *fully* id) 2))
+              (if (or (and id (= (aref *fully* id) 2))
+                      (gethash name *accessed-slots*))
                   (once)
                   (push #'once (gethash name *waiting-slots*)))))))))
+
+;;; With a constant slot name, SLOT-VALUE, SLOT-BOUNDP and the like compile to
+;;; a call of a function named after the slot, so the caller doesn't refer to
+;;; any of them, and may refer to the slot name only through the FDEFN.
+(defun note-slot-accessor (function-name)
+  (when (typep function-name
+               '(cons (eql sb-pcl::slot-accessor) (cons (eql :global))))
+    (let ((slot-name (third function-name)))
+      (unless (gethash slot-name *accessed-slots*)
+        (setf (gethash slot-name *accessed-slots*) t)
+        (run-waiting slot-name *waiting-slots*)))))
 
 (defun slots-by-need-p (classoid)
   (and (typep classoid '(or structure-classoid sb-kernel::condition-classoid))
@@ -691,6 +705,7 @@
       (instance (scan-instance x id))
       (fdefn
        (unless (nameless-fdefn-p x) (mark-name (fdefn-name x) id))
+       (note-slot-accessor (fdefn-name x))
        (visit (or (fdefn-replacement x) (fdefn-fun x))))
       (function
        (if (funcallable-instance-p x)
@@ -759,6 +774,7 @@
     (setq *ids* (make-hash-table :test 'eq :size 500000)
           *waiting* (make-hash-table :test 'eq :size 20000)
           *waiting-slots* (make-hash-table :test 'eq :size 20000)
+          *accessed-slots* (make-hash-table :test 'eq)
           *rules-by-layout* (make-hash-table :test 'eq)
           *trap-debug-info* (make-hash-table :test 'eq)
           *objects* (numbers t 500000)

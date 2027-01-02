@@ -227,7 +227,9 @@ longer possible, so all classes are finalized before saving.
 
 What PCL knows about a slot of one of SBCL's own structures and conditions is kept
 if the program refers to the name of the slot or of the class, or calls something
-that goes through the slots of classes, such as =class-slots= or =describe=.
+that goes through the slots of classes, such as =class-slots= or =describe=. It is
+also kept if code that stays reads or writes the slot by a constant name, which
+compiles to a call of a function like =(slot-accessor :global datum boundp)=.
 
 PCL's tables of slot names (=*pv-tables*=, =*slot-name-lists*=) start empty in the
 delivered program. Otherwise they would make every loaded library look reachable.
