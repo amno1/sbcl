@@ -72,7 +72,8 @@
      (sb-c::record-macroexpand-source-path no-op)
      (sb-c:%compiler-defun no-values)
      (sb-kernel::preinform-compiler-about-accessors no-op)
-     (sb-disassem::get-random-tn-name no-op))
+     (sb-disassem::get-random-tn-name no-op)
+     (sb-kernel::install-hash-based-slot-mapper no-op))
     (:evaluator
      eval sb-impl::%simple-eval sb-impl::eval-tlf
      #-sb-fasteval sb-int:simple-eval-in-lexenv

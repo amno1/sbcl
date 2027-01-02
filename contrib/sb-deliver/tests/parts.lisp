@@ -15,6 +15,8 @@
                 collect (make-weak-pointer (fdefinition (find-symbol name "SB-C"))))
           (loop for name in '(sb-c:move sb-c:call sb-vm::+/fixnum=>fixnum)
                 collect (make-weak-pointer (sb-c:template-or-lose name)))
+          (list (make-weak-pointer
+                 (fdefinition 'sb-kernel::hash-based-slot-mapper-lexpr)))
           (loop for name in '("ENSURE-NON-STANDARD-CLASS" "REAL-ADD-METHOD")
                 collect (make-weak-pointer (fdefinition (find-symbol name "SB-PCL"))))
           (loop for (class name) in '((sb-kernel:ansi-stream "MISC")
