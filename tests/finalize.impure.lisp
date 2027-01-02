@@ -135,3 +135,22 @@
   ;; The attempted call to #'no-function-for-you may arbitrarily occur
   ;; (in theory) as soon as the system is able to detect garbage.
   (assert-error (finalize (cons 1 2) 'no-function-for-you)))
+
+;;; The finalizer thread can't shut the other threads down, so an EXIT called in
+;;; a finalizer has to be carried out by the main thread.
+#+sb-thread
+(with-test (:name :exit-in-finalizer)
+  (let ((process
+         (run-program
+          sb-ext:*runtime-pathname*
+          (list "--core" sb-int:*core-string*
+                "--no-sysinit" "--no-userinit" "--disable-debugger"
+                "--eval"
+                ;; Several objects, as a conservative GC may keep some alive.
+                "(dotimes (i 100)
+                   (sb-ext:finalize (list i)
+                                    (lambda () (sb-ext:exit :code 5))))"
+                "--eval" "(sb-ext:gc :full t)"
+                "--eval" "(sleep 20)"
+                "--eval" "(exit :code 3 :abort t)"))))
+    (assert (eql (process-exit-code process) 5))))
