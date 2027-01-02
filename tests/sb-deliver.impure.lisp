@@ -25,7 +25,9 @@
                                         fasl (list ,@options)))
                    ,name))
 
-;;; Deliver a program without each list of parts, at the same time.
+;;; Deliver a program without each list of parts, at the same time. On Windows
+;;; they go one after the other, because one thread's RUN-PROGRAM there can
+;;; close a process handle that another thread is still waiting on.
 (defun check-program (name tests &rest drops)
   (flet ((check (fasl drop)
            (let ((*standard-output* (make-broadcast-stream))
@@ -33,11 +35,11 @@
                  (*random-state* (make-random-state t)))
              (call-with-program #'identity fasl (list :test tests :drop drop)))))
     (call-with-fasl (lambda (fasl)
-                      #+sb-thread
+                      #+(and sb-thread (not win32))
                       (mapc #'sb-thread:join-thread
                             (loop for drop in drops
                                   collect (sb-thread:make-thread #'check :arguments (list fasl drop))))
-                      #-sb-thread
+                      #-(and sb-thread (not win32))
                       (loop for drop in drops do (check fasl drop)))
                     name)))
 
