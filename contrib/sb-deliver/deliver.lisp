@@ -180,6 +180,7 @@
                        ;; The last hooks have run, so nothing expands any more.
                        (when (memq :macros without)
                          (replace-expanders))
+                       (drop-closure-docstrings)
                        (mark-for toplevel objects without)
                        (prune-all #'order-code)
                        (mapc #'makunbound *tables*))))

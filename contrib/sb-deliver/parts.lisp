@@ -224,6 +224,23 @@
       (setf (sb-int:info :function :macro-function name)
             (stand-in (macro-function name))))))
 
+;;; The function of a special operator is a closure that has the documentation
+;;; as one of its values, so the marker would take it along.
+(defun drop-closure-docstrings ()
+  "Remove the documentation strings that closures hold."
+  (let ((documented '()))
+    (sb-vm:map-allocated-objects
+     (lambda (object type size)
+       (declare (ignore type size))
+       ;; The second value of CLOSURE-EXTRA-VALUES is the documentation.
+       (when (and (closurep object)
+                  (stringp (nth-value
+                            1 (sb-impl::closure-extra-values object))))
+         (push object documented)))
+     :all)
+    (dolist (closure documented)
+      (setf (sb-pcl::fun-doc closure) nil))))
+
 ;;; Code that only runs to expand a macro or a place
 (defun expander-code-p (code)
   (typep (code-name code)
