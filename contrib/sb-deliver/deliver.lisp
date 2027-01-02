@@ -199,14 +199,22 @@
                  ((or asdf:cl-source-file asdf:compiled-file)
                   `((load ,(first (asdf:input-files 'asdf:load-op component))))))))
 
+(defun readable-form (form)
+  "Return FORM as text that reads back the same in any package."
+  (with-standard-io-syntax
+    (let ((*package* *keyword-package*))
+      (prin1-to-string form))))
+
+;;; LOAD compiles what it loads and binds compiler variables meanwhile. Without
+;;; threads those bindings are global values, and the shaker would keep all they
+;;; refer to, itself included. So the last form, which saves, is not loaded.
 (defun run-lisp (what core directory &rest forms)
   "Evaluate FORMS in a new Lisp that starts from CORE."
   (let ((script (merge-pathnames "script.lisp" directory))
         (megabyte (expt 2 20)))
     (with-open-file (stream script :direction :output :if-exists :supersede)
-      (with-standard-io-syntax
-        (let ((*package* *keyword-package*))
-          (format stream "~{~S~%~}" forms))))
+      (dolist (form (butlast forms))
+        (write-line (readable-form form) stream)))
     (let* ((output (make-string-output-stream))
            (process
              (run-program
@@ -219,7 +227,8 @@
                                                                        sb-alien:unsigned)
                                                 megabyte))
                     "--no-sysinit" "--no-userinit" "--disable-debugger"
-                    "--load" (native-namestring script))
+                    "--load" (native-namestring script)
+                    "--eval" (readable-form (car (last forms))))
               :environment (cons (format nil "SBCL_HOME=~A"
                                          (native-namestring (sbcl-homedir-pathname)))
                                  (remove "SBCL_HOME=" (posix-environ)
