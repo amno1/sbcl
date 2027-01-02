@@ -218,7 +218,8 @@
     (cond (rule
            (let ((new (funcall (third rule) value)))
              (later (%set-symbol-global-value x new))))
-          ((not (or (marked-p value) (memq x *tables*)))
+          ;; *DETACHED* is filled while pruning and read after it.
+          ((not (or (marked-p value) (memq x *tables*) (eq x '*detached*)))
            (later (%set-symbol-global-value x (make-unbound-marker))))))
   #-linkage-space
   (awhen (find-fdefn x)
