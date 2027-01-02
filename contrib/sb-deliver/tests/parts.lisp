@@ -25,6 +25,11 @@
                          (find name (sb-mop:class-slots (find-class class))
                                :key #'sb-mop:slot-definition-name :test #'string=)))))
 
+(defvar *compiler-method*
+  (make-weak-pointer (find-method #'print-object '()
+                                  (list (find-class 'sb-c::tn)
+                                        (find-class t)))))
+
 (defun evaluate (string) (eval (let ((*package* (find-package "PROGRAM"))) (read-from-string string))))
 
 (defun main ()
@@ -43,6 +48,7 @@
             ((is "format")
              (print (length (sb-ext:string-to-octets (string (code-char 1071)) :external-format :koi8-r))))
             ((is "inside") (print (remove nil (mapcar #'weak-pointer-value *inside*))))
+            ((is "method") (print (weak-pointer-value *compiler-method*)))
             ((is "char") (print (code-char 233)))
             ((is "error") (error "Something is wrong"))))
     (terpri)))

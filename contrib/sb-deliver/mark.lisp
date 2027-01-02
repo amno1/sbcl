@@ -25,7 +25,7 @@
 (defvar *iteration*)                    ; T if the program iterates over slots,
                                         ; else thunks to call if it does
 (defvar *accessed-slots*)               ; slot names used through accessors
-(declaim (ftype function compute-cuts no-op value-count))
+(declaim (ftype function compiler-method-p compute-cuts no-op value-count))
 
 (defun without-p (part) (memq part *without*))
 
@@ -465,9 +465,10 @@
 (defun rule-methods (methods gf)
   (dolist (method methods)
     (let ((method method))
-      (when-all-marked (mapcar #'specializer-witness
-                               (sb-pcl::method-specializers method))
-                       (lambda () (mark method gf))))))
+      (unless (compiler-method-p method)
+        (when-all-marked (mapcar #'specializer-witness
+                                 (sb-pcl::method-specializers method))
+                         (lambda () (mark method gf)))))))
 
 (defun specializer-witness (specializer)
   (typecase specializer

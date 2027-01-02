@@ -238,6 +238,20 @@
   (list "SB-C" "SB-REGALLOC" "SB-ASSEM" "SB-DISASSEM"
         (package-name sb-assem::*backend-instruction-set-package*)))
 
+;;; Without the compiler and the evaluator, nothing makes the structures that
+;;; the compiler works on, so a method for one of them can't be called.
+(defun compiler-structure-p (specializer)
+  (and (typep specializer 'structure-class)
+       (let ((package (symbol-package (class-name specializer))))
+         (and package
+              (member (package-name package) *compiler-packages*
+                      :test #'string=)))))
+
+(defun compiler-method-p (method)
+  (and (without-p :compiler)
+       (without-p :evaluator)
+       (some #'compiler-structure-p (sb-mop:method-specializers method))))
+
 ;;; Everything that leads to this function is left out.
 (defparameter *compiler-core* 'sb-c::compile-component)
 
