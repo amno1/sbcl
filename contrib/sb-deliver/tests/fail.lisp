@@ -5,10 +5,11 @@
 (defun two (a b) (list a b))
 (defun deep (n) (if (= n 0) 0 (+ 1 (deep (- n 1)))))
 (declaim (notinline two))
-;;; A SIGTERM that reaches the finalizer thread ends only that thread, so try again.
+;;; The signal ends the program during the SLEEP, whichever thread receives it.
 (defun signal-self (name)
-  (loop repeat 5
-        do (sb-ext:run-program "/bin/kill" (list name (princ-to-string (sb-unix::unix-getpid)))) (sleep 2))
+  (sb-ext:run-program "/bin/kill"
+                      (list name (princ-to-string (sb-unix::unix-getpid))))
+  (sleep 10)
   (print :not-reached))
 (defun main ()
   (let ((k (or (second sb-ext:*posix-argv*) "")))
