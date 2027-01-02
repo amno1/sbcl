@@ -55,6 +55,14 @@
       (declare (ignore arguments))
       (error 'part-missing :name name :part part))))
 
+;;; The debugger's command loop when the debugger is left out. There are no
+;;; commands to read, so say so and end the program.
+(defun debugger-left-out ()
+  (format *stderr* "~&This program was delivered without the debugger. ~
+                    Use :KEEP '(:DEBUGGER).~%")
+  (finish-output *stderr*)
+  (exit :code 1))
+
 ;;; Each part, then functions, each a name or a list of name and replacement
 (defparameter *parts*
   `(;; The rest of the compiler is found by COMPILER-CUTS.
@@ -83,6 +91,10 @@
          sb-interpreter:list-locals sb-interpreter:%fun-ftype
          sb-interpreter:fun-lambda-expression
          sb-interpreter:fun-source-location))
+    ;; A delivered program turns the debugger off. It only gets there if it
+    ;; turns it on again, sets a hook of its own or fails inside an error.
+    (:debugger (sb-debug::debug-loop-fun debugger-left-out)
+     sb-di::handle-breakpoint)
     (:names)
     ;; The expanders, which REPLACE-EXPANDERS takes from the macros
     (:macros)
@@ -120,6 +132,10 @@
      sb-alien::%alien-value sb-alien::naturalize sb-alien::deport
      sb-alien::deport-alloc)
     (:class-definition sb-kernel::%define-condition)
+    ;; TRACE can set breakpoints, and the hook and the loop can be variables of
+    ;; the program's own.
+    (:debugger enable-debugger *invoke-debugger-hook* sb-debug::*debug-loop-fun*
+     sb-debug::trace-1 sb-di::make-breakpoint sb-di::activate-breakpoint)
     (:names intern sb-impl::intern2 find-symbol sb-impl::find-symbol2 find-all-symbols
      read read-preserving-whitespace read-from-string sb-impl::%read-from-string
      sb-impl::%read-from-string/safe read-delimited-list
@@ -141,7 +157,8 @@
 ;;; The part on the left makes no sense without that on the right.
 (defparameter *implied-parts*
   '((:compiler . :evaluator) (:evaluator . :names)
-    (:evaluator . :class-definition) (:evaluator . :macros)))
+    (:evaluator . :class-definition) (:evaluator . :macros)
+    (:evaluator . :debugger)))
 
 ;;;; Macros
 

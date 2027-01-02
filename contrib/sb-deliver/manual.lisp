@@ -69,6 +69,11 @@
     MACRO-FUNCTION still says which names are macros and forms are
     printed as before, but the expanders can't be called.
 
+  - `:DEBUGGER`, for SB-EXT:ENABLE-DEBUGGER, TRACE, EVAL or a program
+    that binds or sets `SB-EXT:*INVOKE-DEBUGGER-HOOK*`. Without it, a
+    program that gets into the debugger anyway, for an error inside
+    the reporting of an error, says that it has none and exits.
+
   These are kept unless they are in the :DROP argument of
   SB-DELIVER:DELIVER:
 
@@ -90,6 +95,7 @@
         :NAMES            goes with :EVALUATOR
         :CLASS-DEFINITION goes with :EVALUATOR
         :MACROS           goes with :EVALUATOR
+        :DEBUGGER         goes with :EVALUATOR
       Can be dropped:
         :DEBUG-INFO 4.3 MB, :EXTERNAL-FORMATS 2.7 MB, :CHARACTER-NAMES 1.3 MB
 
@@ -105,8 +111,9 @@
     and `--help`. They are in SB-EXT:*POSIX-ARGV*, and without the
     name of the program in `UIOP:*COMMAND-LINE-ARGUMENTS*`.
 
-  - It doesn't enter the debugger. An unhandled error prints its
-    message and a backtrace, and the exit code is 1.
+  - It doesn't enter the debugger, unless it turns it on with
+    SB-EXT:ENABLE-DEBUGGER or sets a hook of its own. An unhandled
+    error prints its message and a backtrace, and the exit code is 1.
 
   - Without `:COMPILER`, the first calls of generic functions don't
     compile anything. Some kinds of dispatch are slower because of

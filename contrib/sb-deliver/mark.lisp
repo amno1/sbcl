@@ -360,6 +360,7 @@
 (defparameter *variable-rules*
   `((sb-impl::*fdefns* note pruned-fdefns)
     (sb-impl::*info-environment* note pruned-info-environment)
+    (sb-debug::*debug-loop-fun* mark-uncut uncut)
     (sb-impl::*external-formats* mark-external-formats pruned-external-formats)
     (sb-impl::*deprecated-exports* mark-deprecated-exports pruned-deprecated-exports)
     (sb-impl::*output-routines* mark-stream-routines pruned-stream-routines)
@@ -374,6 +375,10 @@
 (declaim (type list *variable-rules*))
 
 (defun variable-rule (symbol) (assq symbol *variable-rules*))
+
+;;; A variable that holds a function, which may be one that is replaced
+(defun mark-uncut (value from)
+  (mark (uncut value) from))
 
 ;;; The names of external formats that are there without :EXTERNAL-FORMATS
 (defparameter *basic-formats* '(:utf-8 :latin-1 :us-ascii))

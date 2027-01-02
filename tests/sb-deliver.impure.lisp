@@ -62,7 +62,7 @@
 (with-test (:name (:deliver :functions-on-the-lists-exist))
   (dolist (part sb-deliver::*parts*)
     (dolist (name (sb-deliver::part-entries (first part)))
-      (assert (fboundp name)))))
+      (assert (or (fboundp name) (boundp name))))))
 
 ;;; Without effect, a rule would only make programs larger.
 (with-test (:name (:deliver :slots-with-rules-exist))
@@ -152,6 +152,17 @@
   (assert (not (search ":MACROS" (delivery-report "macros"))))
   (assert (search ":MACROS" (delivery-report "expand")))
   (assert (search ":MACROS" (delivery-report "combination"))))
+
+;;; A program that turns the debugger on gets it, one that doesn't has none.
+(with-test (:name (:deliver :debugger))
+  (assert (search ":DEBUGGER" (delivery-report "debugger")))
+  (assert (not (search ":DEBUGGER" (delivery-report "macros"))))
+  (with-program (program "debugger")
+    (assert (search "WENT ON" (output program "enable")))
+    (assert (search "WENT ON" (output program "hook"))))
+  (with-program (program "debugger" :drop '(:debugger))
+    (assert (search "delivered without the debugger"
+                    (output program "enable")))))
 
 (with-test (:name (:deliver :compression))
   #+sb-core-compression

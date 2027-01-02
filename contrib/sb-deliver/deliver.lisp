@@ -40,7 +40,8 @@
                             (not (and (eq part :macros) (expander-code-p x)))
                             (code-refers-p x entries))
           when callee
-          return (format nil "~S calls ~S" (code-name x)
+          return (format nil "~S ~:[uses~;calls~] ~S"
+                         (code-name x) (fboundp callee)
                          (or (cdr (assq callee *source-names*)) callee)))))
 
 ;;; The packages of SBCL and ASDF. A program isn't likely to look for its own
@@ -70,9 +71,10 @@
 ;;; those put back and why. Functions that would only be there because of :NAMES
 ;;; don't count: with them, most libraries seem to call EVAL.
 (defun choose-parts (toplevel objects keep drop)
-  (let ((without (union drop (set-difference '(:compiler :evaluator :names
-                                               :class-definition :macros)
-                                             keep)))
+  (let ((without (union drop (set-difference
+                              '(:compiler :evaluator :names :class-definition
+                                :macros :debugger)
+                              keep)))
         (reasons '()))
     (flet ((add (part reason)
              (when (and (memq part without) (not (memq part drop)))
