@@ -52,6 +52,7 @@ jobs:
     #   with:
     #     name: sbcl-windows-installer-${{ matrix.sys }}
     #     path: sbcl-windows-installer
-    - name: diagnose
-      timeout-minutes: 15
-      run: ./run-sbcl.sh --script windows-diagnose.lisp
+    - name: sb-deliver tests
+      timeout-minutes: 25
+      working-directory: tests
+      run: ./run-tests.sh sb-deliver.impure.lisp
