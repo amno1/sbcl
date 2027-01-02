@@ -35,7 +35,8 @@
   sb-pcl::class-has-a-forward-referenced-superclass-p
   sb-pcl::compute-gf-ftype
   sb-pcl::ensure-accessor
-  sb-pcl:ensure-class-finalized)
+  sb-pcl:ensure-class-finalized
+  sb-pcl::make-macro-expander)
  ;; CLOS-based packages
  (sb-gray:stream-clear-input
   sb-gray:stream-clear-output
