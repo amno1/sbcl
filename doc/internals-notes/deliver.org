@@ -67,6 +67,9 @@ read it and compiles code to call it.
 - =:macros= is calling macro expanders. Without it each macro has a small
   stand-in, which keeps =macro-function= and the pretty printer working. PCL
   expands its own macros and the usual control forms at run time, so those stay.
+- =:debugger= is the command loop of the debugger, with its commands. A
+  delivered program turns the debugger off, so it stays only for a program that
+  can turn it on again.
 - =:class-definition= is making and changing classes, generic functions and
   methods while the program runs. Those that were loaded work without it. It is
   sometimes kept without need, as for cl-ppcre: code that ran while the program
@@ -103,8 +106,9 @@ thread. An author who passes none can say
 
 - It handles its own command line: the runtime doesn't take =--version= and the
   like.
-- It never enters the debugger. An unhandled error prints the message and a
-  backtrace, and the exit code is 1.
+- It doesn't enter the debugger, unless it turns it on or sets a hook of its
+  own. An unhandled error prints the message and a backtrace, and the exit code
+  is 1.
 - Calling something that was dropped is an error that says what to do:
   "EVAL was called, but this program was delivered without it. Use
   :KEEP '(:EVALUATOR)."
