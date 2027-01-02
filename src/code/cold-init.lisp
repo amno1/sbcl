@@ -395,6 +395,18 @@ see documentation for SB-EXT:EXIT."
                                  (:abort t))
                            nil)
                 exit))
+
+;;; A system thread takes no part in shutting down the others, so it can't run
+;;; the exit protocol. Ask the main thread to do it.
+#+sb-thread
+(defun exit-in-main-thread (code timeout)
+  (sb-thread:interrupt-thread
+   (sb-thread:main-thread)
+   (lambda ()
+     ;; Do nothing if an exit is already under way.
+     (unless (or *exit-in-progress* (sb-thread:mutex-owner *exit-lock*))
+       (exit :code code :timeout timeout)))))
+
 (defun exit (&key code abort (timeout *exit-timeout*))
   "Terminate the OS process, causing SBCL to exit with CODE. CODE
 defaults to 0 when ABORT is false, and 1 when it is true.
@@ -410,6 +422,9 @@ without unwinding stack, or calling exit hooks. Note that `_exit(2)`
 does not call `atexit(3)` functions unlike `exit(3)`.
 
 Recursive calls to EXIT cause EXIT to behave as if ABORT was true.
+
+When ABORT is false and the current thread is a system thread, such as the one
+that runs finalizers, the main thread does the exiting.
 
 TIMEOUT controls waiting for other threads to terminate when ABORT is
 NIL. Once current thread has been unwound and *EXIT-HOOKS* have been
@@ -438,14 +453,18 @@ process to continue normally."
              (proper-list-p *features*) ; Don't croak if features got trashed
              (member :address-sanitizer *features*))
     (cleanup-for-asan))
-  (if (or abort *exit-in-progress*)
-      (os-exit (or code 1) :abort t)
-      (let ((code (or code 0)))
-        (with-deadline (:seconds nil :override t)
-          (sb-thread:grab-mutex *exit-lock*))
-        (setf *exit-in-progress* code
-              *exit-timeout* timeout)
-        (throw '%end-of-the-world t)))
+  (cond ((or abort *exit-in-progress*)
+         (os-exit (or code 1) :abort t))
+        #+sb-thread
+        ((sb-thread:thread-ephemeral-p sb-thread:*current-thread*)
+         (exit-in-main-thread code timeout)
+         (sb-thread:abort-thread))
+        (t
+         (with-deadline (:seconds nil :override t)
+           (sb-thread:grab-mutex *exit-lock*))
+         (setf *exit-in-progress* (or code 0)
+               *exit-timeout* timeout)
+         (throw '%end-of-the-world t)))
   (critically-unreachable "After trying to die in EXIT."))
 
 ;;;; initialization functions
